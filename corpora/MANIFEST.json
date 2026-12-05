@@ -1,0 +1,194 @@
+{
+  "splits": {
+    "train": {
+      "total_bytes": 14621888,
+      "file_count": 7,
+      "files": [
+        {
+          "file": "binary.macho",
+          "bytes": 2038976,
+          "sha256": "642574830e7be8035841a79249a77ef8b4a58a79c9292150bfab843860cab531",
+          "shannon_entropy_bpb": 6.2882
+        },
+        {
+          "file": "prose.txt",
+          "bytes": 2097152,
+          "sha256": "726aebbcfca709ce5495a390a8aaeb1b8b0bf5be4934002cda3fee3cc22c1ffe",
+          "shannon_entropy_bpb": 4.703
+        },
+        {
+          "file": "source.code",
+          "bytes": 2097152,
+          "sha256": "2b86cdb2517e553eac72b26194a797afa9113ed423de7d0f18368350a91c6b5c",
+          "shannon_entropy_bpb": 4.9843
+        },
+        {
+          "file": "structured.json",
+          "bytes": 2097152,
+          "sha256": "3ce23a09e16df85599c6d0831ea5a9120f6243f915895835f9c1d0ac3e8a27a7",
+          "shannon_entropy_bpb": 4.9645
+        },
+        {
+          "file": "tabular.csv",
+          "bytes": 2097152,
+          "sha256": "53e8abe37bc2fc1a734fd7abe98d92ab7442db2dc86391e0079175cfaf9bf8f2",
+          "shannon_entropy_bpb": 4.9608
+        },
+        {
+          "file": "tensors.bin",
+          "bytes": 2097152,
+          "sha256": "9078d67e728b2b07a919c219c916ce1a11e45595cf70dd6611b47fb9214682eb",
+          "shannon_entropy_bpb": 6.8505
+        },
+        {
+          "file": "web.html",
+          "bytes": 2097152,
+          "sha256": "42932b78f337489f0a32cb1db5cca476c9907a4f5e75893048c3a6fcee908a72",
+          "shannon_entropy_bpb": 5.0944
+        }
+      ]
+    },
+    "holdout": {
+      "total_bytes": 14921280,
+      "file_count": 7,
+      "files": [
+        {
+          "file": "binary.macho",
+          "bytes": 2338368,
+          "sha256": "20aab8f12c487059f8805ffe6c830d44b7c32c6e2b66e01014b6c51550868770",
+          "shannon_entropy_bpb": 6.7145
+        },
+        {
+          "file": "prose.txt",
+          "bytes": 2097152,
+          "sha256": "decb3119398a71028b419339a954c695ed683827f17b442bd56ae4d168c9eb47",
+          "shannon_entropy_bpb": 4.7116
+        },
+        {
+          "file": "source.code",
+          "bytes": 2097152,
+          "sha256": "8c8288babb3c8bb07e376a5f2f6709163680f335a693f1327addb32d64b65ca6",
+          "shannon_entropy_bpb": 5.1759
+        },
+        {
+          "file": "structured.json",
+          "bytes": 2097152,
+          "sha256": "864356fed42ce089a9a7ab835897e180c32fbb2c40582632071d94102a02ac93",
+          "shannon_entropy_bpb": 4.9269
+        },
+        {
+          "file": "tabular.csv",
+          "bytes": 2097152,
+          "sha256": "053a6891588e4f4840a1f2cb844153f57beab91d807b283779033e6513ec9af1",
+          "shannon_entropy_bpb": 4.5745
+        },
+        {
+          "file": "tensors.bin",
+          "bytes": 2097152,
+          "sha256": "8cc330a2dc82306b42b819cf35543eb071a17fa69f6f59d0bdb2862389676115",
+          "shannon_entropy_bpb": 6.9121
+        },
+        {
+          "file": "web.html",
+          "bytes": 2097152,
+          "sha256": "410467a27a0ed0b9c2f63aa00ff3741f90cebe082ba031de1d7d08bda04ac067",
+          "shannon_entropy_bpb": 5.3074
+        }
+      ]
+    }
+  },
+  "domains": {
+    "prose.txt": {
+      "domain": "Natural language prose & technical documentation",
+      "sources": [
+        "/usr/share/man (rendered via mandoc -T ascii)",
+        "/opt/homebrew/Cellar & /usr/share/doc (.md/.rst/.txt technical docs)"
+      ],
+      "train_files": {
+        "man": 119,
+        "doc": 24
+      },
+      "holdout_files": {
+        "man": 143,
+        "doc": 35
+      }
+    },
+    "source.code": {
+      "domain": "Source code (50% Python stdlib .py, 50% macOS SDK C headers .h)",
+      "sources": [
+        "/opt/homebrew/opt/python@3.15/Frameworks/Python.framework/Versions/3.15/lib/python3.15",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include"
+      ],
+      "train_files": {
+        "py": 33,
+        "c_header": 144
+      },
+      "holdout_files": {
+        "py": 52,
+        "c_header": 127
+      }
+    },
+    "structured.json": {
+      "domain": "Structured JSON (75% real Botocore API schemas, 25% structured JSONL telemetry)",
+      "sources": [
+        "/opt/homebrew/share/google-cloud-sdk/lib/third_party/botocore/data",
+        "deterministic JSONL telemetry generator"
+      ],
+      "train_services_count": 14,
+      "holdout_services_count": 12,
+      "train_sample_services": [
+        "iotevents-data",
+        "iottwinmaker",
+        "appmesh",
+        "shield",
+        "athena",
+        "ivschat",
+        "docdb-elastic",
+        "savingsplans"
+      ],
+      "holdout_sample_services": [
+        "sagemaker-featurestore-runtime",
+        "iot1click-projects",
+        "cloudsearch",
+        "ecr",
+        "route53-recovery-readiness",
+        "customer-profiles",
+        "rds",
+        "rolesanywhere"
+      ]
+    },
+    "web.html": {
+      "domain": "Real HTML documentation & web markup",
+      "train_packages": [
+        "libpq",
+        "pcre2",
+        "readline",
+        "zstd"
+      ],
+      "holdout_packages": [
+        "gettext",
+        "lame",
+        "libunistring",
+        "openssl@3"
+      ],
+      "train_files": 141,
+      "holdout_files": 147
+    },
+    "binary.macho": {
+      "domain": "Compiled ARM64 Mach-O native executable machine code",
+      "train_source": "/opt/homebrew/Cellar/glib/2.90.1/lib/libgio-2.0.0.dylib",
+      "holdout_source": "/opt/homebrew/Cellar/gnutls/3.8.13_2/lib/libgnutls.30.dylib"
+    },
+    "tensors.bin": {
+      "domain": "Scientific & ML floating-point tensors (FP32 pruned weights, BF16 transformer weights, FP32 2D PDE/sensor field)",
+      "sources": [
+        "deterministic IEEE-754 FP32/BF16 generator (distinct seeds & distributions)"
+      ]
+    },
+    "tabular.csv": {
+      "domain": "Structured tabular / relational database records (CSV)",
+      "train_schema": "e-commerce orders ledger (16 columns)",
+      "holdout_schema": "financial market orderbook ticks (15 columns)"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+=== Direction 2: Zero-Header 2D Grid Geometry + SIMD 2D Predictive Coding ===
+Baselines: mr (zstd19=2.49 @518, xz6=2.21 @49) | x-ray (zstd19=4.84 @364, xz6=4.24 @25)
+
+=== silesia/mr       (   9.97 MB) | Auto-Detected: 16-bit LE align=0, S=512 px (1024 B/row), det=804.2 us ===
+    hMAD=2.39, vMAD=6.10 (median=115.7, sharpness=0.053)
+  UP       | SplitO0=2.4328 | SplitCtx=1.8775 | Log76O0=2.3474 | Log76Act=1.8171 | NEON8=  8187 MB/s | BIT-EXACT
+  SUB_UP   | SplitO0=2.2212 | SplitCtx=1.7476 | Log76O0=2.1056 | Log76Act=1.7087 | NEON8=  4165 MB/s (Kogge) | BIT-EXACT
+           [Separable Kogge-Stone SUB_UP NEON Inverse: 8403 MB/s (bit-exact)]
+  AVG_NW   | SplitO0=2.2878 | SplitCtx=1.7759 | Log76O0=2.1993 | Log76Act=1.7291 | NEON8=  5415 MB/s | BIT-EXACT
+  AVG_WNE  | SplitO0=2.2576 | SplitCtx=1.7459 | Log76O0=2.1665 | Log76Act=1.7049 | NEON8=  5379 MB/s | BIT-EXACT
+  MED      | SplitO0=2.1706 | SplitCtx=1.7154 | Log76O0=2.0701 | Log76Act=1.6694 | NEON8=  2690 MB/s | BIT-EXACT
+  DAMP_MED | SplitO0=2.1861 | SplitCtx=1.7095 | Log76O0=2.0876 | Log76Act=1.6655 | NEON8=  1450 MB/s | BIT-EXACT
+  GRAD_NE  | SplitO0=2.2440 | SplitCtx=1.7271 | Log76O0=2.1435 | Log76Act=1.6855 | NEON8=   986 MB/s | BIT-EXACT
+  PAETH    | SplitO0=2.2300 | SplitCtx=1.7684 | Log76O0=2.1349 | Log76Act=1.7215 | NEON8=   797 MB/s | BIT-EXACT
+
+=== silesia/x-ray    (   8.47 MB) | Auto-Detected: 16-bit LE align=0, S=1900 px (3800 B/row), det=459.8 us ===
+    hMAD=21.83, vMAD=25.78 (median=526.5, sharpness=0.049)
+  UP       | SplitO0=3.6426 | SplitCtx=3.6817 | Log76O0=3.6155 | Log76Act=3.5652 | NEON8= 10118 MB/s | BIT-EXACT
+  SUB_UP   | SplitO0=3.9964 | SplitCtx=3.7717 | Log76O0=3.9639 | Log76Act=3.8019 | NEON8=  4507 MB/s (Kogge) | BIT-EXACT
+           [Separable Kogge-Stone SUB_UP NEON Inverse: 5232 MB/s (bit-exact)]
+  AVG_NW   | SplitO0=3.4750 | SplitCtx=3.5285 | Log76O0=3.4271 | Log76Act=3.3880 | NEON8=  6153 MB/s | BIT-EXACT
+  AVG_WNE  | SplitO0=3.4566 | SplitCtx=3.5078 | Log76O0=3.4053 | Log76Act=3.3677 | NEON8=  6079 MB/s | BIT-EXACT
+  MED      | SplitO0=3.5237 | SplitCtx=3.5716 | Log76O0=3.4863 | Log76Act=3.4402 | NEON8=  2921 MB/s | BIT-EXACT
+  DAMP_MED | SplitO0=3.4991 | SplitCtx=3.5475 | Log76O0=3.4573 | Log76Act=3.4124 | NEON8=  1507 MB/s | BIT-EXACT
+  GRAD_NE  | SplitO0=3.7686 | SplitCtx=3.5830 | Log76O0=3.7007 | Log76Act=3.5271 | NEON8=   775 MB/s | BIT-EXACT
+  PAETH    | SplitO0=3.5526 | SplitCtx=3.5994 | Log76O0=3.5199 | Log76Act=3.4720 | NEON8=   624 MB/s | BIT-EXACT
+
+--- Zero False-Trigger Verification on Other Silesia + All 7 Blind Holdout Files ---
+silesia/sao           7.25MB | det=  9.7us | trig=NO  (eb=1, S=   0, hMAD=  83.3, vMAD=   0.0/   0.0) -> ZERO FALSE TRIGGER!
+silesia/osdb         10.09MB | det=  9.9us | trig=NO  (eb=1, S=   0, hMAD=  38.9, vMAD=   0.0/   0.0) -> ZERO FALSE TRIGGER!
+binary.macho          2.34MB | det=  9.2us | trig=NO  (eb=1, S=   0, hMAD=  98.7, vMAD=   0.0/   0.0) -> ZERO FALSE TRIGGER!
+prose.txt             2.10MB | det=475.6us | trig=NO  (eb=1, S=4005, hMAD=  28.6, vMAD=  27.8/  36.1) -> ZERO FALSE TRIGGER!
+source.code           2.10MB | det=461.9us | trig=NO  (eb=1, S= 230, hMAD=  22.8, vMAD=  26.5/  36.2) -> ZERO FALSE TRIGGER!
+structured.json       2.10MB | det=463.2us | trig=NO  (eb=1, S=1830, hMAD=  22.3, vMAD=  25.7/  38.5) -> ZERO FALSE TRIGGER!
+tabular.csv           2.10MB | det=437.9us | trig=NO  (eb=1, S= 107, hMAD=  10.7, vMAD=   7.8/  17.5) -> ZERO FALSE TRIGGER!
+tensors.bin           2.10MB | det=  9.4us | trig=NO  (eb=1, S=   0, hMAD=  75.7, vMAD=   0.0/   0.0) -> ZERO FALSE TRIGGER!
+web.html              2.10MB | det=476.9us | trig=NO  (eb=1, S=3714, hMAD=  25.8, vMAD=  26.3/  32.3) -> ZERO FALSE TRIGGER!

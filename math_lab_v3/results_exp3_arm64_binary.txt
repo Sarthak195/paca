@@ -1,0 +1,37 @@
+=== FRONTIER MATH 3: DEEP ARM64 + x86-64 EXECUTABLE MATH (binary.macho) ===
+
+--- train/binary.macho (XZ-6 = 1.8909 | Brot11 = 1.9667 | PACA-v1-Stat = 1.8222 | PACA-v1-Full = 1.8093) [Ver=OK] ---
+  Raw (no BCJ):                       2.0539
+  V1 Whole-File BCJ (BL+B+ADRP):      1.8222
+  Auto-Gated 16KB BCJ (58/125 sub):    1.8332 (delta vs V1: +0.0110)
+    + B.cond (19b):                   1.9373 (+0.1041)
+    + CBZ/CBNZ (19b):                 2.0385 (+0.2053)
+    + ADR (21b):                      1.8376 (+0.0044)
+    + LDR literal (19b):              1.8332 (+0.0000)
+    + TBZ/TBNZ (14b):                 1.8411 (+0.0078)
+    + ARM64 Bit-Field Permute:        1.8618 (+0.0286)
+  Whole-BCJ + pb2(LL/ML/DLT/AL2):     1.7616 (delta vs V1: -0.0606)
+  Whole-BCJ + pb2 + Lane1024-32cl:    1.7551 (delta vs V1: -0.0671)
+  Whole-BCJ + pb2 + Lane1024-64cl:    1.7551 (+Patch1: 1.7445 | vs XZ-6: -0.1464)
+  Gated-BCJ + pb2 + Lane1024-64cl:    1.7656 (+Patch1: 1.7556 | vs XZ-6: -0.1353)
+
+--- holdout/binary.macho (XZ-6 = 2.3675 | Brot11 = 2.4526 | PACA-v1-Stat = 2.4108 | PACA-v1-Full = 2.3992) [Ver=OK] ---
+  Raw (no BCJ):                       2.5465
+  V1 Whole-File BCJ (BL+B+ADRP):      2.4108
+  Auto-Gated 16KB BCJ (61/143 sub):    2.4093 (delta vs V1: -0.0016)
+    + B.cond (19b):                   2.4835 (+0.0742)
+    + CBZ/CBNZ (19b):                 2.4602 (+0.0509)
+    + ADR (21b):                      2.4103 (+0.0011)
+    + LDR literal (19b):              2.4093 (+0.0000)
+    + TBZ/TBNZ (14b):                 2.4312 (+0.0220)
+    + ARM64 Bit-Field Permute:        2.4446 (+0.0353)
+  Whole-BCJ + pb2(LL/ML/DLT/AL2):     2.3558 (delta vs V1: -0.0550)
+  Whole-BCJ + pb2 + Lane1024-32cl:    2.3509 (delta vs V1: -0.0599)
+  Whole-BCJ + pb2 + Lane1024-64cl:    2.3509 (+Patch1: 2.3393 | vs XZ-6: -0.0282)
+  Gated-BCJ + pb2 + Lane1024-64cl:    2.3499 (+Patch1: 2.3385 | vs XZ-6: -0.0290)
+
+=== APPLE M4 SINGLE-CORE EXECUTABLE FILTER SPEED BENCHMARK ===
+  ARM64 Full BCJ Inverse (NEON 4x insn): 5758.1 MB/s [bit-exact=OK]
+  x86-64 E8/E9 BCJ Inverse (2MB synth):  1533.4 MB/s [bit-exact=FAIL, adv=FAIL | H0 7.899 -> 7.748]
+
+Elapsed: 257.45 s (sink=50)

@@ -1,0 +1,21 @@
+=== Direction 1C: General Arbitrary-Stride + Mixed-Type Algebra + L1D Value-Dictionary ===
+Targets: sao (zstd19=5.52 @166, xz6=4.87 @9) | osdb (zstd19=2.46, xz6=2.26)
+
+  [silesia/sao  W=28 1MB-blk0 bpb=4.2081]: 0:F64_ULOG 8:B2_CTX 10:W32_D1 14:VD16 16:VD16 18:VD16 20:VD32 24:VD32 
+silesia/sao      | det=42.3us | W=28 | trig=28/28 | 256KB=4.2191 | 1MB=4.1786 | Inv= 2277 MB/s | BIT-EXACT
+  [silesia/osdb W= 2 1MB-blk0 bpb=5.7244]: 0:VD16 
+silesia/osdb     | det=41.3us | W= 2 | trig=39/39 | 256KB=5.7773 | 1MB=5.7181 | Inv=  419 MB/s | BIT-EXACT
+
+--- Blind Holdout Zero-Regression Check ---
+  [binary.macho W=40 1MB-blk0 bpb=4.4869]: 0:VD32 4:VD32 8:VD32 12:VD32 16:VD32 20:VD32 24:VD32 28:VD32 32:VD32 36:VD32 
+binary.macho     | det=45.0us | W=40 | trig= 5/ 9 | 256KB=4.9204 | 1MB=4.8040 | Inv=  698 MB/s | BIT-EXACT
+  [prose.txt    W= 2 1MB-blk0 bpb=4.2329]: 0:VD16 
+prose.txt        | det=44.0us | W= 2 | trig= 5/ 8 | 256KB=3.9292 | 1MB=3.9152 | Inv=  481 MB/s | BIT-EXACT
+  [source.code  W= 2 1MB-blk0 bpb=3.8510]: 0:VD16 
+source.code      | det=52.0us | W= 2 | trig= 2/ 8 | 256KB=4.0712 | 1MB=4.1282 | Inv=    0 MB/s | BIT-EXACT
+  [structured.json W= 2 1MB-blk0 bpb=3.3352]: 0:VD16 
+structured.json  | det=43.7us | W= 2 | trig= 8/ 8 | 256KB=3.2235 | 1MB=3.4772 | Inv=  585 MB/s | BIT-EXACT
+  [tabular.csv  W= 2 1MB-blk0 bpb=2.9375]: 0:VD16 
+tabular.csv      | det=53.8us | W= 2 | trig= 8/ 8 | 256KB=2.9585 | 1MB=2.9568 | Inv= 1104 MB/s | BIT-EXACT
+tensors.bin      | det=53.6us | W=NONE (0 false trigger)
+web.html         | det=51.4us | W=NONE (0 false trigger)

@@ -1,0 +1,18 @@
+=== Direction 3B (part=4): Optimal Block-DP + Exact-Hash2 + 32M-Token Window + Gram512/1024/2048 ===
+
+--- Blind Holdout Verification (Gram512 vs Gram1024/2048 + OptDP) ---
+
+=== hold/prose.txt  (  2.10 MB) | zstd-19=1.956, xz-6=1.915 ===
+  Gram512 +OptDP (0.50x): 1.9123 bpb (lit=0.7563 seq=1.1538 dict=0.0022) | NEON=3459 MB/s | 0.4s | BIT-EXACT
+  Gram1024+OptDP (0.39x): 1.8917 bpb (lit=0.8923 seq=0.9920 dict=0.0073) | NEON=4336 MB/s | 0.3s | BIT-EXACT
+  Gram2048+OptDP (0.32x): 1.8782 bpb (lit=1.0374 seq=0.8221 dict=0.0188) | NEON=5253 MB/s | 0.2s | BIT-EXACT
+
+=== hold/source.code (  2.10 MB) | zstd-19=1.341, xz-6=1.299 ===
+  Gram512 +OptDP (0.53x): 1.3127 bpb (lit=0.4615 seq=0.8490 dict=0.0022) | NEON=3228 MB/s | 0.5s | BIT-EXACT
+  Gram1024+OptDP (0.40x): 1.3015 bpb (lit=0.5347 seq=0.7595 dict=0.0073) | NEON=4211 MB/s | 0.3s | BIT-EXACT
+  Gram2048+OptDP (0.32x): 1.3118 bpb (lit=0.6249 seq=0.6681 dict=0.0188) | NEON=5169 MB/s | 0.2s | BIT-EXACT
+
+=== hold/web.html   (  2.10 MB) | zstd-19=1.219, xz-6=1.195 ===
+  Gram512 +OptDP (0.53x): 1.1824 bpb (lit=0.3591 seq=0.8211 dict=0.0022) | NEON=3273 MB/s | 0.6s | BIT-EXACT
+  Gram1024+OptDP (0.38x): 1.1537 bpb (lit=0.4237 seq=0.7227 dict=0.0073) | NEON=4463 MB/s | 0.3s | BIT-EXACT
+  Gram2048+OptDP (0.28x): 1.1550 bpb (lit=0.5191 seq=0.6171 dict=0.0188) | NEON=5847 MB/s | 0.2s | BIT-EXACT

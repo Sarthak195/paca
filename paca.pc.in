@@ -1,0 +1,11 @@
+prefix=@PREFIX@
+exec_prefix=${prefix}
+libdir=@LIBDIR@
+includedir=@INCLUDEDIR@
+
+Name: paca
+Description: PACA — High-speed lossless general-purpose compression codec with ARM64 micro-JIT
+Version: @VERSION@
+Libs: -L${libdir} -lpaca
+Libs.private: -lm
+Cflags: -I${includedir}

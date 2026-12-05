@@ -1,0 +1,12 @@
+=== EXP 5B: PACA v2 PER-256KB-BLOCK BINARY ENGINE (Gated-BCJ + DCache10 + 2b-Mant + pb2 + Lane1024-64cl) ===
+  train   /binary.macho: v2-Stat = 1.7635 | +Patch1 = 1.7541 | v2-Full(+Lag16) = 1.7522 (vs XZ-6 1.8909: -0.1387 | vs v1-Full 1.8093: -0.0571)
+  holdout /binary.macho: v2-Stat = 2.3462 | +Patch1 = 2.3349 | v2-Full(+Lag16) = 2.3349 (vs XZ-6 2.3675: -0.0326 | vs v1-Full 2.3992: -0.0643)
+
+=== APPLE M4 FINAL HARDWARE SPEED VERIFICATION ===
+  16-Lane SWAR Lag-16 O2 (128 KiB L1d, zero float/NEON-stall):  103.2 MB/s literals (~ 1032 MB/s @ 10% lit)
+  ARM64 Full BCJ Inverse NEON-U2 (64KB L1d):    5478.0 MB/s [bit-exact=OK]
+  ARM64 Full BCJ Inverse NEON-U2 (256KB L2):    5310.2 MB/s [bit-exact=OK]
+  x86-64 E8/E9 BCJ NEON-Skip (256KB, 1.5% E8):  3232.3 MB/s [synth=OK, adv_2.3MB=OK | H0 7.954->7.881]
+  x86-64 E8/E9 BCJ NEON-Skip (256KB, sparse): 30600.2 MB/s
+
+Elapsed: 28.23 s (sink=255357)

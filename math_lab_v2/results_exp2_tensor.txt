@@ -1,0 +1,66 @@
+=== MATH ATTACK 2: IEEE-754 BITPLANE / EXPONENT-MANTISSA / SPARSE / 2D-LORENZO TENSOR MATH ===
+
+--- train/tensors.bin (zstd-19=6.5008, brotli-11=6.1476, xz-6=6.1274) ---
+  [train off=   0K] mode=BF16-SpPr(p=  0) | pure-tANS=5.7695 bpb | +LZ=5.7278 bpb
+  [train off= 128K] mode=BF16-SpPr(p=  0) | pure-tANS=5.7132 bpb | +LZ=5.6466 bpb
+  [train off= 256K] mode=BF16-SpPr(p=  0) | pure-tANS=5.7593 bpb | +LZ=5.7184 bpb
+  [train off= 384K] mode=BF16-SpPr(p=  0) | pure-tANS=5.8032 bpb | +LZ=5.8032 bpb
+  [train off= 512K] mode=BF16-SpPr(p=  0) | pure-tANS=5.7121 bpb | +LZ=5.7121 bpb
+  [train off= 640K] mode=BF16-SpPr(p=  0) | pure-tANS=5.8126 bpb | +LZ=5.7510 bpb
+  [train off= 768K] mode=BF16-SpPr(p=  0) | pure-tANS=5.8360 bpb | +LZ=5.7606 bpb
+  [train off= 896K] mode=BF16-SpPr(p=  0) | pure-tANS=4.8167 bpb | +LZ=4.8167 bpb
+  [train off=1024K] mode=BF16-SpPr(p=  0) | pure-tANS=4.8461 bpb | +LZ=4.8461 bpb
+  [train off=1152K] mode=BF16-SpPr(p=  0) | pure-tANS=4.7983 bpb | +LZ=4.7983 bpb
+  [train off=1280K] mode=BF16-SpPr(p=  0) | pure-tANS=4.8294 bpb | +LZ=4.8294 bpb
+  [train off=1408K] mode=F32-Lor  (p=256) | pure-tANS=5.2205 bpb | +LZ=5.2205 bpb
+  [train off=1536K] mode=F32-Lor  (p=256) | pure-tANS=5.2388 bpb | +LZ=5.2388 bpb
+  [train off=1664K] mode=F32-Lor  (p=256) | pure-tANS=5.2275 bpb | +LZ=5.2275 bpb
+  [train off=1792K] mode=F32-Lor  (p=256) | pure-tANS=5.1959 bpb | +LZ=5.1959 bpb
+  [train off=1920K] mode=F32-Lor  (p=256) | pure-tANS=5.2492 bpb | +LZ=5.2492 bpb
+=> train/tensors.bin RESULT: Pure Plane-tANS = 5.3349 bpb | +SubBlock-LZ = 5.3179 bpb (vs xz-6: -0.8095 bpb!)
+   Mode counts [ID:0 F32R1:0 BF16R1:0 F32SpR1:0 BF16SpR1:0 F32SpPr:0 BF16SpPr:44 Lor2D:20]
+   Lorenzo strides [1D:0 A2:0 32:0 64:0 128:0 256:20 512:0 1024:0]
+
+--- holdout/tensors.bin (zstd-19=6.6180, brotli-11=6.2900, xz-6=6.2323) ---
+  [holdout off=   0K] mode=BF16-SpPr(p=  0) | pure-tANS=6.0767 bpb | +LZ=6.0050 bpb
+  [holdout off= 128K] mode=BF16-SpPr(p=  0) | pure-tANS=6.0212 bpb | +LZ=6.0212 bpb
+  [holdout off= 256K] mode=BF16-SpPr(p=  0) | pure-tANS=6.0299 bpb | +LZ=5.9498 bpb
+  [holdout off= 384K] mode=BF16-SpPr(p=  0) | pure-tANS=6.0085 bpb | +LZ=5.9557 bpb
+  [holdout off= 512K] mode=BF16-SpPr(p=  0) | pure-tANS=6.0991 bpb | +LZ=6.0074 bpb
+  [holdout off= 640K] mode=BF16-SpPr(p=  0) | pure-tANS=6.0421 bpb | +LZ=5.9674 bpb
+  [holdout off= 768K] mode=BF16-SpPr(p=  0) | pure-tANS=6.1035 bpb | +LZ=6.0281 bpb
+  [holdout off= 896K] mode=BF16-SpPr(p=  0) | pure-tANS=4.8331 bpb | +LZ=4.8331 bpb
+  [holdout off=1024K] mode=BF16-SpPr(p=  0) | pure-tANS=4.8304 bpb | +LZ=4.8304 bpb
+  [holdout off=1152K] mode=BF16-SpPr(p=  0) | pure-tANS=4.8065 bpb | +LZ=4.8065 bpb
+  [holdout off=1280K] mode=BF16-SpPr(p=  0) | pure-tANS=4.7933 bpb | +LZ=4.7933 bpb
+  [holdout off=1408K] mode=F32-Lor  (p=256) | pure-tANS=5.3095 bpb | +LZ=5.3095 bpb
+  [holdout off=1536K] mode=F32-Lor  (p=256) | pure-tANS=5.0416 bpb | +LZ=5.0416 bpb
+  [holdout off=1664K] mode=F32-Lor  (p=256) | pure-tANS=5.1215 bpb | +LZ=5.1215 bpb
+  [holdout off=1792K] mode=F32-Lor  (p=256) | pure-tANS=5.2976 bpb | +LZ=5.2976 bpb
+  [holdout off=1920K] mode=F32-Lor  (p=256) | pure-tANS=4.9550 bpb | +LZ=4.9550 bpb
+=> holdout/tensors.bin RESULT: Pure Plane-tANS = 5.4198 bpb | +SubBlock-LZ = 5.3955 bpb (vs xz-6: -0.8368 bpb!)
+   Mode counts [ID:0 F32R1:0 BF16R1:0 F32SpR1:0 BF16SpR1:0 F32SpPr:0 BF16SpPr:44 Lor2D:20]
+   Lorenzo strides [1D:0 A2:0 32:0 64:0 128:0 256:20 512:0 1024:0]
+
+--- Non-Tensor Safety Check (all 12 other files, 32KB sub-blocks) ---
+  train  /binary.macho     : ID= 0, TensorActive=63 (100% bit-exact verified)
+  train  /prose.txt        : ID= 0, TensorActive=64 (100% bit-exact verified)
+  train  /source.code      : ID= 0, TensorActive=64 (100% bit-exact verified)
+  train  /structured.json  : ID= 0, TensorActive=64 (100% bit-exact verified)
+  train  /tabular.csv      : ID= 0, TensorActive=64 (100% bit-exact verified)
+  train  /web.html         : ID= 0, TensorActive=64 (100% bit-exact verified)
+  holdout/binary.macho     : ID= 0, TensorActive=72 (100% bit-exact verified)
+  holdout/prose.txt        : ID= 0, TensorActive=64 (100% bit-exact verified)
+  holdout/source.code      : ID= 0, TensorActive=64 (100% bit-exact verified)
+  holdout/structured.json  : ID= 0, TensorActive=64 (100% bit-exact verified)
+  holdout/tabular.csv      : ID= 0, TensorActive=64 (100% bit-exact verified)
+  holdout/web.html         : ID= 0, TensorActive=64 (100% bit-exact verified)
+
+--- Apple M4 Single-Core NEON Inverse Tensor Kernel Benchmarks (32KB block) ---
+  FP32-ROTL1-Split (NEON)        : 13692.9 MB/s
+  FP32-Sparse-ROTL1 (20% zero)   :  3619.6 MB/s
+  BF16-ROTL1-Split (NEON)        :  8837.1 MB/s
+  BF16-Sparse-ROTL1 (14% zero)   :  1681.9 MB/s
+  FP32-2D-Lorenzo (S=256,NEON)   :  2342.2 MB/s
+
+Elapsed: 23.49 s

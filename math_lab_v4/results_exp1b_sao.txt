@@ -1,0 +1,19 @@
+=== Direction 1B: Refined Arbitrary-Stride Mixed-Type Algebra + Log256 FP64 + Table Reuse ===
+Baselines: sao (zstd19=5.52, xz6=4.87), osdb (zstd19=2.46, xz6=2.26)
+
+  [silesia/sao  W=28 phase= 0 1MB-blk0 bpb=4.7214]: 0:F64_ULOG 8:W64_D1 16:B2_CTX 18:B2_CTX 20:B2_CTX 22:B2_CTX 24:B2_CTX 26:B2_CTX 
+silesia/sao      | det=41.3us | W=28 | 256KB-blk = 4.6491 bpb | 1MB/Reuse = 4.6528 bpb
+  [silesia/osdb W= 2 phase= 0 1MB-blk0 bpb=6.3774]: 0:B2_CTX 
+silesia/osdb     | det=38.3us | W= 2 | 256KB-blk = 6.3646 bpb | 1MB/Reuse = 6.3841 bpb
+  [binary.macho W=40 phase= 0 1MB-blk0 bpb=4.8914]: 0:B2_CTX 2:B2_CTX 4:B2_CTX 6:B2_CTX 8:B2_CTX 10:B2_CTX 12:B2_CTX 14:B2_CTX 16:B2_CTX 18:B2_CTX 20:B2_CTX 22:B2_CTX 24:B2_CTX 26:B2_CTX 28:B2_CTX 30:B2_CTX 32:B2_CTX 34:B2_CTX 36:B2_CTX 38:B2_CTX 
+binary.macho     | det=40.3us | W=40 | 256KB-blk = 5.3021 bpb | 1MB/Reuse = 5.4164 bpb
+  [prose.txt    W= 2 phase= 0 1MB-blk0 bpb=4.7709]: 0:B2_CTX 
+prose.txt        | det=39.5us | W= 2 | 256KB-blk = 4.4346 bpb | 1MB/Reuse = 4.4776 bpb
+  [source.code  W= 2 phase= 0 1MB-blk0 bpb=4.4822]: 0:B2_CTX 
+source.code      | det=38.1us | W= 2 | 256KB-blk = 4.7109 bpb | 1MB/Reuse = 4.7543 bpb
+  [structured.json W= 2 phase= 0 1MB-blk0 bpb=4.2082]: 0:B2_CTX 
+structured.json  | det=40.6us | W= 2 | 256KB-blk = 4.2237 bpb | 1MB/Reuse = 4.3926 bpb
+  [tabular.csv  W= 2 phase= 0 1MB-blk0 bpb=4.1595]: 0:B2_CTX 
+tabular.csv      | det=39.3us | W= 2 | 256KB-blk = 4.1445 bpb | 1MB/Reuse = 4.1566 bpb
+tensors.bin      | det=39.6us | W=NONE (0 false trigger)
+web.html         | det=37.7us | W=NONE (0 false trigger)

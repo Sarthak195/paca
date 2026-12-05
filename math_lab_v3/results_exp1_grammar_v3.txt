@@ -1,0 +1,24 @@
+=== FRONTIER MATH 1: GRAMMAR / RE-PAIR / DP-RETOK / 512-TOKEN (PURE STATIC tANS!) ===
+
+Split/Domain         |  Brot11    XZ-6 |  BPE168 |   RD192   RD205 RD205_32 |   RD+DP RD+DP+H2 |  Bnd+DP | Gram512 | Ver
+----------------------------------------------------------------------------------------------------------------------------
+train/prose.txt      |  1.7357  1.7508 |  1.7432 |  1.7455  1.7459  1.7456 |  1.7475  1.7477 |  1.7574 |  1.7403 | OK
+   (ratios: RD205=172r 0.528x, DP=0.525x, Gram512=256r 0.487x)
+train/source.code    |  1.2206  1.2419 |  1.2387 |  1.2416  1.2419  1.2422 |  1.2392  1.2391 |  1.2480 |  1.2388 | OK
+   (ratios: RD205=168r 0.554x, DP=0.552x, Gram512=256r 0.505x)
+train/web.html       |  1.1788  1.2117 |  1.1949 |  1.1930  1.1928  1.1920 |  1.1924  1.1923 |  1.1939 |  1.1879 | OK
+   (ratios: RD205=172r 0.505x, DP=0.502x, Gram512=256r 0.450x)
+hold/prose.txt       |  1.8936  1.9153 |  1.9170 |  1.9170  1.9184  1.9182 |  1.9188  1.9188 |  1.9227 |  1.9088 | OK
+   (ratios: RD205=168r 0.537x, DP=0.533x, Gram512=256r 0.493x)
+hold/source.code     |  1.2781  1.2989 |  1.3160 |  1.3164  1.3165  1.3165 |  1.3109  1.3110 |  1.3172 |  1.3120 | OK
+   (ratios: RD205=164r 0.584x, DP=0.581x, Gram512=256r 0.527x)
+hold/web.html        |  1.1667  1.1948 |  1.1959 |  1.1958  1.1959  1.1959 |  1.2045  1.2045 |  1.2052 |  1.1900 | OK
+   (ratios: RD205=174r 0.575x, DP=0.573x, Gram512=256r 0.520x)
+
+=== APPLE M4 SINGLE-CORE NEON INVERSE EXPANSION BENCHMARK (holdout/prose.txt) ===
+  BPE-RD205 (16B flat NEON, esc=1, 4KB L1d):  1961.6 MB/s output
+  BPE-NoEsc (16B flat NEON, 4x unroll, 4KB):   2028.9 MB/s output
+  BPE-RD205 (32B flat NEON, 8KB L1d):          1693.3 MB/s output
+  Gram512   (16B flat NEON, 4x unroll, 8KB):   2440.5 MB/s output
+
+Elapsed: 89.95 s (sink=0)

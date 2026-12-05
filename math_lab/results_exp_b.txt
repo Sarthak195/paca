@@ -1,0 +1,18 @@
+=== EXPERIMENT B: ALGEBRAIC / AFFINE / TRANSPOSE MATCH COMPRESSION (full 1 MiB/file) ===
+
+File                 |   LZ+O0   LZ+O1 |  LZ+Dlt  LZ+XOR | Alg+LZ0 Alg+LZ1 | Alg+D+1 LitFrac | BestTransform
+--------------------------------------------------------------------------------------------------------------------
+source_code.py       |  1.9112  1.9083 |  1.9275  1.9179 |  1.9112  1.9083 |  1.9083    2.1% | Identity(W=1)
+   [lit-only bpb] raw=0.1335  match-delta=0.1498 (0.0162)  match-xor=0.1402 (0.0067)
+english_prose.txt    |  2.4782  2.4760 |  2.4983  2.4885 |  2.4782  2.4760 |  2.4760    2.1% | Identity(W=1)
+   [lit-only bpb] raw=0.1338  match-delta=0.1538 (0.0200)  match-xor=0.1440 (0.0103)
+structured_json.json |  1.1020  1.1029 |  1.1229  1.1174 |  1.1020  1.1029 |  1.1029    1.5% | Identity(W=1)
+   [lit-only bpb] raw=0.0660  match-delta=0.0868 (0.0208)  match-xor=0.0813 (0.0154)
+binary_macho.bin     |  3.2241  3.1636 |  3.2022  3.2019 |  3.2241  3.1636 |  3.1597    9.8% | Transp+ColAlg(W=4)
+   [lit-only bpb] raw=0.7551  match-delta=0.7333 (-0.0218)  match-xor=0.7329 (-0.0222)
+struct_table.bin     |  3.2103  3.1751 |  3.0815  3.1328 |  1.1285  1.0600 |  1.0600   18.7% | Transp+ColAlg(W=32)
+   [lit-only bpb] raw=1.4963  match-delta=1.3675 (-0.1288)  match-xor=1.4188 (-0.0776)
+float_field.f32      |  6.3262  6.2464 |  6.0579  6.0878 |  4.2601  4.2214 |  4.2214   64.2% | Transp+ColAlg(W=16)
+   [lit-only bpb] raw=4.9121  match-delta=4.6438 (-0.2683)  match-xor=4.6737 (-0.2385)
+--------------------------------------------------------------------------------------------------------------------
+AVERAGE (6 MiB)      |  3.0420  3.0120 |  2.9817  2.9910 |  2.3507  2.3220 |  2.3214   16.4% |

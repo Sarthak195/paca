@@ -1,0 +1,14 @@
+=== EXPERIMENT D2: PACA v0 REFINED (Align-4b + 2D-Cluster-O1 + EM + Algebraic Transpose) ===
+
+File                 | zstd-19 brotli9    xz-6 |  PACA-LZ PACA-Alg PACA+BCJ | Winning Config
+------------------------------------------------------------------------------------------------------------
+source_code.py       |  1.6004  1.6956  1.5683 |   1.6073   1.6073   1.6073 | 16Cl-O1
+english_prose.txt    |  2.0442  2.1620  2.0114 |   2.0529   2.0529   2.0529 | 16Cl-O1
+structured_json.json |  0.7956  0.8986  0.7962 |   0.7902   0.7902   0.7902 | 16Cl-O1
+binary_macho.bin     |  2.7904  2.9021  2.4231 |   2.5387   2.5387   2.3413 | ARM64-BCJ+16Cl-2D(p&3)+PostDlt
+struct_table.bin     |  2.9834  2.8284  1.8403 |   2.5431   0.9813   0.9813 | ColAlg+16Cl-O1
+float_field.f32      |  6.6204  6.1411  5.2596 |   5.5536   4.1377   4.1377 | ColAlg+O0+PostDlt
+------------------------------------------------------------------------------------------------------------
+AVERAGE (6 MiB)      |  2.8057  2.7713  2.3165 |   2.5143   2.0180   1.9851 |
+
+Scalar (non-NEON) Inverse Algebraic Unshuffle+ColFilter (W=32, 64KB): 2129.2 MB/s

@@ -1,0 +1,27 @@
+=== FRONTIER MATH 4B: PURE-INTEGER NEON8 LAG-16 MIXER (RATIO + REAL STEADY-STATE M4 SPEED) ===
+
+Split/Domain       |  Brot11    XZ-6 | v1-Stat v1-Full | NEON128K NEON512K |  Q4-64K
+-----------------------------------------------------------------------------------------------
+train/binary.macho |  1.9667  1.8909 |  1.8222  1.8093 |  1.8222  1.8220 |  1.8222
+train/prose.txt    |  1.7357  1.7508 |  1.7432  1.7342 |  1.7432  1.7432 |  1.7417
+train/source.code  |  1.2206  1.2419 |  1.2387  1.2280 |  1.2387  1.2376 |  1.2368
+train/web.html     |  1.1788  1.2117 |  1.1968  1.1842 |  1.1968  1.1920 |  1.1948
+hold/binary.macho  |  2.4526  2.3675 |  2.4108  2.3992 |  2.4108  2.4108 |  2.4108
+hold/prose.txt     |  1.8936  1.9153 |  1.9170  1.9082 |  1.9170  1.9170 |  1.9156
+hold/source.code   |  1.2781  1.2989 |  1.3160  1.3024 |  1.3160  1.3148 |  1.3139
+hold/web.html      |  1.1667  1.1948 |  1.1959  1.1864 |  1.1959  1.1926 |  1.1939
+
+=== TRUE STEADY-STATE APPLE M4 SINGLE-CORE SPEED BENCHMARKS (ZERO calloc IN LOOP!) ===
+  4A-NEON8-64K  (L1d O2 only, zero float/div):    108.7 MB/s literals (~ 1087 MB/s @ 10% lit)
+  4A-NEON8-128K (L1d O2+O3, zero float/div):       63.1 MB/s literals (~  631 MB/s @ 10% lit)
+  4A-NEON8-512K (L2  O2+O3, zero float/div):       75.6 MB/s literals (~  756 MB/s @ 10% lit)
+  4B-Q4-64K     (L1d 4B slot, zero float/div):     56.6 MB/s literals (~  566 MB/s @ 10% lit)
+  4C-Gate1-32K  (L1d 8-lane O2 gate, no CDF):     100.9 MB/s literals
+  4C-Gate1-64K  (L1d 8-lane O2+O3 gate, no CDF):   59.3 MB/s literals
+
+=== FIXED EXECUTABLE BCJ FILTERS (BIT-EXACT + APPLE M4 L2-RESIDENT 256KB SPEED) ===
+  ARM64 Full BCJ In-Place NEON (256KB L2):        5771.6 MB/s [bit-exact=OK]
+  x86-64 E8/E9 Exact NEON (256KB L2, 3% calls):   2201.0 MB/s [bit-exact=FAIL, adv=OK | H0 7.871 -> 7.690]
+  x86-64 E8/E9 Exact NEON (256KB L2, sparse):     7496.9 MB/s
+
+Elapsed: 36.15 s (sink=24309398)

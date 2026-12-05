@@ -1,0 +1,14 @@
+=== MATH ATTACK 3B: HEADER-AWARE COLUMNAR + INT/DEC DELTA + NEON 16B RECONSTRUCTION ===
+
+  [train/tabular.csv off=0K] delim=',' cols=16 reg=2178/2180: INT_D INT_D INT_D DICT DICT RAW RAW DEC_D DICT DEC_D DEC_D DICT DICT DEC_D DEC_D DICT 
+train  /tabular.csv      (blk=256K) | act= 8/ 8 | brot11=1.7297 xz6=1.7054 | Col+tANS=1.4888 Col+LZ=1.1796 (vs xz6: -0.5258)
+  [holdout/tabular.csv off=0K] delim=',' cols=15 reg=2490/2492: INT_D INT_D DICT DICT RAW DEC_D DEC_D DICT DICT DEC_D INT_D DEC_D DICT DICT DICT 
+holdout/tabular.csv      (blk=256K) | act= 8/ 8 | brot11=1.4903 xz6=1.4623 | Col+tANS=0.7743 Col+LZ=0.7299 (vs xz6: -0.7324)
+train  /structured.json  (blk=64K) | act= 0/32 | brot11=0.7687 xz6=0.8066 | Col+tANS=1.0435 Col+LZ=1.0435 (vs xz6: +0.2369)
+holdout/structured.json  (blk=64K) | act= 0/32 | brot11=0.7533 xz6=0.7890 | Col+tANS=1.0260 Col+LZ=1.0260 (vs xz6: +0.2370)
+
+--- Apple M4 Single-Core Fast NEON Columnar Inverse Speed (256KB) ---
+  train  /tabular.csv (16 cols) :   755.4 MB/s [sink=268435456]
+  holdout/tabular.csv (15 cols) :   707.8 MB/s [sink=268435456]
+
+Elapsed: 14.92 s

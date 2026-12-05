@@ -1,0 +1,18 @@
+=== Direction 3B: Optimal Block-DP + Exact-Hash2 + 32M-Token Window + Gram512/1024/2048 ===
+
+=== silesia/osdb    ( 10.09 MB) | zstd-19=2.460, xz-6=2.260 ===
+  Gram512 +OptDP (0.73x): 2.3453 bpb (lit=1.3778 seq=0.9671 dict=0.0005) | NEON=2397 MB/s | 7.1s | BIT-EXACT
+  Gram1024+OptDP (0.61x): 2.3064 bpb (lit=1.4404 seq=0.8645 dict=0.0015) | NEON=2848 MB/s | 4.7s | BIT-EXACT
+  Gram2048+OptDP (0.48x): 2.2782 bpb (lit=1.5134 seq=0.7609 dict=0.0039) | NEON=3540 MB/s | 2.9s | BIT-EXACT
+
+=== silesia/dickens ( 10.19 MB) | zstd-19=2.240, xz-6=2.220 ===
+  Gram512 +OptDP (0.46x): 2.1952 bpb (lit=0.7954 seq=1.3993 dict=0.0005) | NEON=3705 MB/s | 4.3s | BIT-EXACT
+  Gram1024+OptDP (0.36x): 2.1470 bpb (lit=0.9444 seq=1.2011 dict=0.0015) | NEON=4641 MB/s | 2.1s | BIT-EXACT
+  Gram2048+OptDP (0.30x): 2.1073 bpb (lit=1.1438 seq=0.9596 dict=0.0039) | NEON=5601 MB/s | 1.1s | BIT-EXACT
+
+=== silesia/webster ( 41.46 MB) | zstd-19=1.670, xz-6=1.670 ===
+  Gram512 +OptDP (0.40x): 1.5744 bpb (lit=0.4600 seq=1.1143 dict=0.0001) | NEON=4167 MB/s | 35.0s | BIT-EXACT
+  Gram1024+OptDP (0.31x): 1.5611 bpb (lit=0.5169 seq=1.0438 dict=0.0004) | NEON=5338 MB/s | 19.8s | BIT-EXACT
+  Gram2048+OptDP (0.26x): 1.5702 bpb (lit=0.6152 seq=0.9540 dict=0.0010) | NEON=6228 MB/s | 11.6s | BIT-EXACT
+
+=== silesia/mozilla ( 51.22 MB) | zstd-19=2.350, xz-6=2.110 ===

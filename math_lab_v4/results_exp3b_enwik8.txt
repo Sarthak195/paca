@@ -1,0 +1,6 @@
+=== Direction 3B (part=3): Optimal Block-DP + Exact-Hash2 + 32M-Token Window + Gram512/1024/2048 ===
+
+=== enwik8/enwik8   (100.00 MB) | zstd-19=2.155, xz-6=2.110 ===
+  Gram512 +OptDP (0.53x): 2.0180 bpb (lit=0.5748 seq=1.4432 dict=0.0000) | NEON=3218 MB/s | 164.9s | BIT-EXACT
+  Gram1024+OptDP (0.43x): 1.9892 bpb (lit=0.6113 seq=1.3778 dict=0.0002) | NEON=3266 MB/s | 105.4s | BIT-EXACT
+  Gram2048+OptDP (0.36x): 1.9776 bpb (lit=0.7192 seq=1.2580 dict=0.0004) | NEON=4658 MB/s | 64.3s | BIT-EXACT

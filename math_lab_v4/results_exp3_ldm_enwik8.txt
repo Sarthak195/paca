@@ -1,0 +1,58 @@
+=== Direction 3: Ultra-Long-Range (4-64 MiB + LDM) + Multi-Block Shared Gram512/1024 ===
+
+=== silesia/osdb   ( 10.09 MB) | Baselines: zstd-19=2.460, xz-6=2.260 ===
+  Raw  4MiB (no LDM)   : 2.5574 bpb (lit=1.2811 seq=1.2763) | seqs= 533652 lits=2008330 | 1.32s
+  Raw  4MiB + LDM64MiB : 2.5573 bpb (lit=1.2810 seq=1.2763) | ldm_hits=   572 | 1.47s
+  Raw 16MiB + LDM64MiB : 2.5549 bpb (lit=1.2682 seq=1.2867) | ldm_hits=   570 | 1.41s
+  Gram512  (0.73x tok)  : 2.4443 bpb (lit=1.2675 seq=1.1764 dict=0.0005) | ldm=  605 | NEON=2374 MB/s | BIT-EXACT
+  Gram1024 (0.61x tok)  : 2.3900 bpb (lit=1.3982 seq=0.9903 dict=0.0015) | ldm=  454 | NEON=2817 MB/s | BIT-EXACT
+
+=== silesia/dickens ( 10.19 MB) | Baselines: zstd-19=2.240, xz-6=2.220 ===
+  Raw  4MiB (no LDM)   : 2.5484 bpb (lit=0.1497 seq=2.3987) | seqs=1054395 lits= 283208 | 2.24s
+  Raw  4MiB + LDM64MiB : 2.5479 bpb (lit=0.1496 seq=2.3983) | ldm_hits=    25 | 2.27s
+  Raw 16MiB + LDM64MiB : 2.5417 bpb (lit=0.1405 seq=2.4012) | ldm_hits=    21 | 2.54s
+  Gram512  (0.46x tok)  : 2.2481 bpb (lit=0.4756 seq=1.7720 dict=0.0005) | ldm=    2 | NEON=3608 MB/s | BIT-EXACT
+  Gram1024 (0.36x tok)  : 2.1865 bpb (lit=0.9796 seq=1.2053 dict=0.0015) | ldm=    0 | NEON=4554 MB/s | BIT-EXACT
+
+=== silesia/nci    ( 33.55 MB) | Baselines: zstd-19=0.400, xz-6=0.420 ===
+  Raw  4MiB (no LDM)   : 0.5773 bpb (lit=0.0527 seq=0.5247) | seqs= 769040 lits= 433939 | 1.51s
+  Raw  4MiB + LDM64MiB : 0.5683 bpb (lit=0.0513 seq=0.5170) | ldm_hits= 15295 | 1.66s
+  Raw 16MiB + LDM64MiB : 0.5606 bpb (lit=0.0448 seq=0.5158) | ldm_hits= 13622 | 1.86s
+  Gram512  (0.15x tok)  : 0.3902 bpb (lit=0.0505 seq=0.3395 dict=0.0001) | ldm=  419 | NEON=9972 MB/s | BIT-EXACT
+  Gram1024 (0.13x tok)  : 0.3757 bpb (lit=0.1014 seq=0.2739 dict=0.0005) | ldm=  280 | NEON=11016 MB/s | BIT-EXACT
+
+=== silesia/webster ( 41.46 MB) | Baselines: zstd-19=1.670, xz-6=1.670 ===
+  Raw  4MiB (no LDM)   : 1.9814 bpb (lit=0.1600 seq=1.8215) | seqs=3167716 lits=1262657 | 7.68s
+  Raw  4MiB + LDM64MiB : 1.9745 bpb (lit=0.1581 seq=1.8163) | ldm_hits= 13035 | 7.38s
+  Raw 16MiB + LDM64MiB : 1.9373 bpb (lit=0.1210 seq=1.8163) | ldm_hits= 11026 | 8.47s
+  Gram512  (0.40x tok)  : 1.6609 bpb (lit=0.2501 seq=1.4107 dict=0.0001) | ldm=    8 | NEON=4201 MB/s | BIT-EXACT
+  Gram1024 (0.31x tok)  : 1.6243 bpb (lit=0.4986 seq=1.1253 dict=0.0004) | ldm=    2 | NEON=5265 MB/s | BIT-EXACT
+
+=== silesia/mozilla ( 51.22 MB) | Baselines: zstd-19=2.350, xz-6=2.110 ===
+  Raw  4MiB (no LDM)   : 2.5567 bpb (lit=1.3796 seq=1.1772) | seqs=3578016 lits=9699073 | 7.61s
+  Raw  4MiB + LDM64MiB : 2.5502 bpb (lit=1.3760 seq=1.1742) | ldm_hits=  3850 | 6.95s
+  Raw 16MiB + LDM64MiB : 2.5354 bpb (lit=1.3332 seq=1.2022) | ldm_hits=  2842 | 13.44s
+
+=== enwik8/enwik8  (100.00 MB) | Baselines: zstd-19=2.155, xz-6=2.110 ===
+  Raw  4MiB (no LDM)   : 2.4356 bpb (lit=0.3109 seq=2.1247) | seqs=9218721 lits=5669175 | 18.59s
+  Raw  4MiB + LDM64MiB : 2.4319 bpb (lit=0.3094 seq=2.1224) | ldm_hits=  8817 | 20.06s
+  Raw 16MiB + LDM64MiB : 2.3744 bpb (lit=0.2459 seq=2.1285) | ldm_hits=  5961 | 27.88s
+  Gram512  (0.53x tok)  : 2.1548 bpb (lit=0.3954 seq=1.7594 dict=0.0000) | ldm=  965 | NEON=3260 MB/s | BIT-EXACT
+  Gram1024 (0.43x tok)  : 2.1112 bpb (lit=0.6722 seq=1.4389 dict=0.0002) | ldm=  409 | NEON=3894 MB/s | BIT-EXACT
+
+--- Holdout Sanity Check (prose.txt, source.code, web.html) ---
+
+=== hold/prose.txt (  2.10 MB) | Baselines: zstd-19=1.956, xz-6=1.915 ===
+  Raw  4MiB (no LDM)   : 2.1538 bpb (lit=0.3711 seq=1.7826) | seqs= 176723 lits= 130133 | 0.15s
+  Gram512  (0.50x tok)  : 1.9581 bpb (lit=0.6077 seq=1.3482 dict=0.0022) | ldm=    0 | NEON=3465 MB/s | BIT-EXACT
+  Gram1024 (0.39x tok)  : 1.9306 bpb (lit=0.9626 seq=0.9607 dict=0.0073) | ldm=    0 | NEON=4352 MB/s | BIT-EXACT
+
+=== hold/source.code (  2.10 MB) | Baselines: zstd-19=1.341, xz-6=1.299 ===
+  Raw  4MiB (no LDM)   : 1.4791 bpb (lit=0.2625 seq=1.2167) | seqs= 124520 lits=  95719 | 0.11s
+  Gram512  (0.53x tok)  : 1.3661 bpb (lit=0.3670 seq=0.9969 dict=0.0022) | ldm=    0 | NEON=3214 MB/s | BIT-EXACT
+  Gram1024 (0.40x tok)  : 1.3454 bpb (lit=0.5638 seq=0.7743 dict=0.0073) | ldm=    0 | NEON=4207 MB/s | BIT-EXACT
+
+=== hold/web.html  (  2.10 MB) | Baselines: zstd-19=1.219, xz-6=1.195 ===
+  Raw  4MiB (no LDM)   : 1.3855 bpb (lit=0.1890 seq=1.1965) | seqs= 115720 lits=  68764 | 0.10s
+  Gram512  (0.53x tok)  : 1.2433 bpb (lit=0.2652 seq=0.9760 dict=0.0022) | ldm=    0 | NEON=2829 MB/s | BIT-EXACT
+  Gram1024 (0.38x tok)  : 1.1957 bpb (lit=0.4363 seq=0.7521 dict=0.0073) | ldm=    0 | NEON=4452 MB/s | BIT-EXACT

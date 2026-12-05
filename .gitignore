@@ -1,0 +1,59 @@
+# OS & Python
+.DS_Store
+__pycache__/
+*.py[cod]
+*.swp
+*.tmp
+
+# Build artifacts & debug symbols
+*.o
+*.a
+*.dylib
+*.so
+*.dSYM/
+*.paca
+*.bin
+
+# Compiled executables
+codec/paca
+compiler/bench_jit
+encoder_lab/bench_mf
+jit_lab/microjit_test
+jit_lab/rans_bench
+math_lab/exp_*
+math_lab/bench_*
+math_lab/verify_*
+math_lab_v2/exp*
+math_lab_v3/exp*
+math_lab_v4/exp*
+!math_lab/*.c
+!math_lab/*.h
+!math_lab/*.txt
+!math_lab/*.py
+!math_lab_v2/*.c
+!math_lab_v2/*.h
+!math_lab_v2/*.txt
+!math_lab_v3/*.c
+!math_lab_v3/*.h
+!math_lab_v3/*.txt
+!math_lab_v4/*.c
+!math_lab_v4/*.h
+!math_lab_v4/*.txt
+
+# Generated / downloaded corpora (reproducible via scripts)
+corpora/train/
+corpora/holdout/
+corpora/standard/
+corpora/*.zip
+math_lab/corpus/
+
+# Build, packaging & multi-language binding test artifacts
+build/
+*.pc
+bindings/cpp/test_cpp
+bindings/rust/target/
+bindings/rust/Cargo.lock
+bindings/python/build/
+bindings/python/dist/
+bindings/python/*.egg-info/
+results/

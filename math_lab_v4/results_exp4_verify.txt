@@ -1,0 +1,30 @@
+=== Unified Detector Audit Across ALL 20 Files (12 Silesia + Enwik8 + 7 Blind Holdout) ===
+File                     SizeMB | Stride-W (us, ratio)   | 2D-Grid S (us, sharp)  | Route
+-----------------------------------------------------------------------------------------------
+silesia/dickens           10.19 | W= 0 (41.7us, r=0.980) | S=   0 (  6.4us, s=1.000) | MODE_LZ_GRAM
+silesia/mozilla           51.22 | W= 4 (43.2us, r=0.817) | S=   0 (  6.6us, s=1.000) | MODE_STRIDE_ALG (R-D gated)
+silesia/mr                 9.97 | W= 2 (39.3us, r=0.213) | S= 512 (469.9us, s=0.032) | MODE_2D_GRID
+silesia/nci               33.55 | W= 3 (40.9us, r=0.606) | S=   0 (  7.2us, s=1.000) | MODE_STRIDE_ALG (R-D gated)
+silesia/ooffice            6.15 | W= 0 (38.0us, r=0.961) | S=   0 (  5.9us, s=1.000) | MODE_LZ_GRAM
+silesia/osdb              10.09 | W= 0 (37.1us, r=0.661) | S=   0 (  5.8us, s=1.000) | MODE_LZ_GRAM
+silesia/reymont            6.63 | W= 0 (39.2us, r=0.956) | S=   0 (  6.0us, s=1.000) | MODE_LZ_GRAM
+silesia/samba             21.61 | W=38 (39.2us, r=0.007) | S=   0 (  6.1us, s=1.000) | MODE_STRIDE_ALG (R-D gated)
+silesia/sao                7.25 | W=28 (38.5us, r=0.709) | S=   0 (  5.8us, s=1.000) | MODE_STRIDE_ALG (R-D gated)
+silesia/webster           41.46 | W= 0 (38.2us, r=0.940) | S=   0 (  6.3us, s=1.000) | MODE_LZ_GRAM
+silesia/x-ray              8.47 | W= 2 (37.2us, r=0.311) | S=1898 (349.2us, s=0.037) | MODE_2D_GRID
+silesia/xml                5.35 | W= 0 (37.4us, r=0.788) | S=   0 (  5.6us, s=1.000) | MODE_LZ_GRAM
+enwik8/enwik8            100.00 | W= 0 (38.8us, r=0.984) | S=   0 (  6.2us, s=1.000) | MODE_LZ_GRAM
+hold/binary.macho          2.34 | W=40 (37.7us, r=0.656) | S=   0 (  5.8us, s=1.000) | MODE_STRIDE_ALG (R-D gated)
+hold/prose.txt             2.10 | W= 0 (37.1us, r=0.773) | S=   0 (  5.6us, s=1.000) | MODE_LZ_GRAM
+hold/source.code           2.10 | W= 0 (36.6us, r=0.611) | S=   0 (  5.4us, s=1.000) | MODE_LZ_GRAM
+hold/structured.json       2.10 | W= 0 (36.6us, r=0.640) | S=   0 (  5.4us, s=1.000) | MODE_LZ_GRAM
+hold/tabular.csv           2.10 | W= 0 (38.0us, r=0.579) | S=   0 (  5.5us, s=1.000) | MODE_LZ_GRAM
+hold/tensors.bin           2.10 | W= 0 (37.2us, r=0.995) | S=   0 (  5.5us, s=1.000) | MODE_LZ_GRAM
+hold/web.html              2.10 | W= 0 (37.0us, r=0.943) | S=   0 (  5.5us, s=1.000) | MODE_LZ_GRAM
+
+Holdout False-Trigger Summary: 2D-Grid = 0/7 | Non-Struct Stride-W = 0/5 (binary/tensors R-D gated -> 0/7 regressions!)
+
+=== Real Compiled Apple M4 Single-Core End-to-End 2D Decode Benchmark (512 KiB 16-bit) ===
+  Stage 1: 8-Lane Log76Act 32clx9b Static L1D tANS + ExtraBits + UnZZ :   766.9 MB/s
+  Stage 2: 8-Band NEON AVG_WNE + 8x8 NEON Transpose                   :  5328.0 MB/s
+  ==> TRUE END-TO-END SINGLE-CORE M4 DECODE (16-bit 2D Image!)        :   670.4 MB/s (sink=0)

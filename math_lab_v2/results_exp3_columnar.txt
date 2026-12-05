@@ -1,0 +1,26 @@
+=== MATH ATTACK 3: ZERO-SCHEMA REVERSIBLE DELIMITER-COLUMNAR TRANSFORM ===
+
+  [train/tabular.csv blk0] delim=',' cols=16 reg=2179/2180 types: RAW RAW RAW DICT DICT RAW DICT RAW DICT RAW RAW DICT DICT RAW RAW DICT 
+train  /tabular.csv      | act=8/8 | zstd19=1.8515 brot11=1.7297 xz6=1.7054 | Col+tANS=1.6445 Col+LZ=1.2586 (vs xz6: -0.4468)
+train  /structured.json  | act=0/8 | zstd19=0.8007 brot11=0.7687 xz6=0.8066 | Col+tANS=0.8774 Col+LZ=0.8774 (vs xz6: +0.0708)
+  [holdout/tabular.csv blk0] delim=',' cols=15 reg=2491/2492 types: RAW RAW DICT DICT DICT RAW RAW DICT DICT RAW RAW RAW DICT DICT DICT 
+holdout/tabular.csv      | act=8/8 | zstd19=1.6185 brot11=1.4903 xz6=1.4623 | Col+tANS=1.3404 Col+LZ=1.2889 (vs xz6: -0.1734)
+holdout/structured.json  | act=0/8 | zstd19=0.7841 brot11=0.7533 xz6=0.7890 | Col+tANS=0.8715 Col+LZ=0.8715 (vs xz6: +0.0825)
+
+--- Non-Tabular Safety Check (all 10 other files) ---
+  train  /binary.macho     : columnar_active=0/8 (safe)
+  train  /prose.txt        : columnar_active=0/8 (safe)
+  train  /source.code      : columnar_active=0/8 (safe)
+  train  /tensors.bin      : columnar_active=0/8 (safe)
+  train  /web.html         : columnar_active=0/8 (safe)
+  holdout/binary.macho     : columnar_active=0/9 (safe)
+  holdout/prose.txt        : columnar_active=0/8 (safe)
+  holdout/source.code      : columnar_active=0/8 (safe)
+  holdout/tensors.bin      : columnar_active=0/8 (safe)
+  holdout/web.html         : columnar_active=0/8 (safe)
+
+--- Apple M4 Single-Core Inverse Columnar Reconstruction Speed Benchmark (256KB block) ---
+  train  /tabular.csv (16 cols) :   485.4 MB/s [sink=268435456]
+  holdout/tabular.csv (15 cols) :   490.4 MB/s [sink=268435456]
+
+Elapsed: 19.82 s

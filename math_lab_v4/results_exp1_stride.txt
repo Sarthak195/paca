@@ -1,0 +1,19 @@
+=== Direction 1: General Arbitrary-Stride (W in [2..64]) + Mixed-Type Field Algebra ===
+Targets (Silesia): sao (zstd19=5.52, xz6=4.87), osdb (zstd19=2.46, xz6=2.26), mr (2.49/2.21), x-ray (4.84/4.24)
+
+  [Plan blk 1, W=28, phase=0, bpb=4.7517]: 0:B1_ID 1:W16_D1L 3:W32_D1L 7:B1_ID 8:B2_CTX 10:B2_CTX 12:B2_CTX 14:B2_CTX 16:B2_CTX 18:B2_CTX 20:F64_OUD1 
+silesia/sao          7.25MB | det=40.1us | trig=28/28 (W=28) | RawO1=6.4990 | ByteW=4.9590 | MixMB=4.9381 | Mix+IP=4.6356 | NEON=  1362MB/s | BIT-EXACT
+silesia/osdb        10.09MB | det=37.7us | trig= 0/39 (W= 2) | RawO1=6.0361 | ByteW=6.0361 | MixMB=6.0361 | Mix+IP=6.0361 | NEON=     0MB/s | BIT-EXACT
+  [Plan blk 1, W=2, phase=0, bpb=1.9617]: 0:W16_D2L 
+silesia/mr           9.97MB | det=38.4us | trig=39/39 (W= 2) | RawO1=3.3510 | ByteW=2.1780 | MixMB=2.0707 | Mix+IP=2.0707 | NEON=  1380MB/s | BIT-EXACT
+  [Plan blk 1, W=2, phase=0, bpb=3.3029]: 0:W16_R1D 
+silesia/x-ray        8.47MB | det=38.9us | trig=33/33 (W= 2) | RawO1=5.3457 | ByteW=3.8100 | MixMB=3.5286 | Mix+IP=3.5286 | NEON=  1282MB/s | BIT-EXACT
+
+--- Blind Holdout Zero-Regression & False-Trigger Check (7 domains) ---
+binary.macho         2.34MB | det=40.2us | trig= 5/ 9 (W= 4) | RawO1=5.1653 | ByteW=4.9146 | MixMB=4.9051 | Mix+IP=4.7557 | NEON=     0MB/s | BIT-EXACT
+prose.txt            2.10MB | det=39.1us | trig= 0/ 8 (W= 2) | RawO1=4.0077 | ByteW=4.0077 | MixMB=4.0077 | Mix+IP=4.0077 | NEON=     0MB/s | BIT-EXACT
+source.code          2.10MB | det=38.2us | trig= 0/ 8 (W= 2) | RawO1=4.0972 | ByteW=4.0972 | MixMB=4.0972 | Mix+IP=4.0972 | NEON=     0MB/s | BIT-EXACT
+structured.json      2.10MB | det=38.1us | trig= 0/ 8 (W= 2) | RawO1=3.4399 | ByteW=3.4399 | MixMB=3.4399 | Mix+IP=3.4399 | NEON=     0MB/s | BIT-EXACT
+tabular.csv          2.10MB | det=38.2us | trig= 0/ 8 (W= 2) | RawO1=3.3838 | ByteW=3.3838 | MixMB=3.3838 | Mix+IP=3.3838 | NEON=     0MB/s | BIT-EXACT
+tensors.bin          2.10MB | det=39.9us | trig= 3/ 8 (W= 4) | RawO1=6.3300 | ByteW=5.6864 | MixMB=5.6714 | Mix+IP=5.6847 | NEON=     0MB/s | BIT-EXACT
+web.html             2.10MB | det=37.8us | trig= 0/ 8 (W= 3) | RawO1=4.3078 | ByteW=4.3078 | MixMB=4.3078 | Mix+IP=4.3078 | NEON=     0MB/s | BIT-EXACT

@@ -1,0 +1,76 @@
+=== MATH ATTACK 2B: UNBIASED IEEE-754 SPARSE + TRUE FLOAT 2D LORENZO ===
+
+--- train/tensors.bin (zstd-19=6.5008, brotli-11=6.1476, xz-6=6.1274) ---
+  [  train    0K] F32-SpR1  (S=   0) -> 5.3752 bpb
+  [  train  128K] F32-SpR1  (S=   0) -> 5.3260 bpb
+  [  train  256K] F32-SpR1  (S=   0) -> 5.3669 bpb
+  [  train  384K] F32-SpR1  (S=   0) -> 5.4095 bpb
+  [  train  512K] F32-SpR1  (S=   0) -> 5.3272 bpb
+  [  train  640K] F32-SpR1  (S=   0) -> 5.4139 bpb
+  [  train  768K] F32-SpR1  (S=   0) -> 5.4369 bpb
+  [  train  896K] BF16-SpR1 (S=   0) -> 4.8167 bpb
+  [  train 1024K] BF16-SpR1 (S=   0) -> 4.8461 bpb
+  [  train 1152K] BF16-SpR1 (S=   0) -> 4.7983 bpb
+  [  train 1280K] BF16-SpR1 (S=   0) -> 4.8294 bpb
+  [  train 1408K] Flt-LorO  (S= 256) -> 4.8627 bpb
+  [  train 1536K] Flt-VAff  (S= 256) -> 4.8761 bpb
+  [  train 1664K] Flt-LorO  (S= 256) -> 4.8626 bpb
+  [  train 1792K] Flt-LorO  (S= 256) -> 4.8517 bpb
+  [  train 1920K] Flt-VAff  (S= 256) -> 4.9013 bpb
+=> train/tensors.bin PURE PLANE-tANS (ZERO LZ!): 5.0698 bpb (vs xz-6: -1.0576 bpb | vs zstd-19: -1.4310 bpb!)
+   Modes: F32-SpR1=25 BF16-SpR1=19 Flt-LorO=14 Flt-VAff=6 
+
+   Smooth 2D PDE Field Ablation (train off=1536K, 32KB):
+     Ord-Lor    (S=256) : 5.2388 bpb
+     Flt-LorO   (S=256) : 4.8928 bpb
+     Flt-LorX   (S=256) : 5.0396 bpb
+     Flt-VAff   (S=256) : 4.8761 bpb
+
+--- holdout/tensors.bin (zstd-19=6.6180, brotli-11=6.2900, xz-6=6.2323) ---
+  [holdout    0K] F32-SpR1  (S=   0) -> 5.6574 bpb
+  [holdout  128K] F32-SpR1  (S=   0) -> 5.6091 bpb
+  [holdout  256K] F32-SpR1  (S=   0) -> 5.6171 bpb
+  [holdout  384K] F32-SpR1  (S=   0) -> 5.5986 bpb
+  [holdout  512K] F32-SpR1  (S=   0) -> 5.6793 bpb
+  [holdout  640K] F32-SpR1  (S=   0) -> 5.6274 bpb
+  [holdout  768K] F32-SpR1  (S=   0) -> 5.6849 bpb
+  [holdout  896K] BF16-SpR1 (S=   0) -> 4.8331 bpb
+  [holdout 1024K] BF16-SpR1 (S=   0) -> 4.8304 bpb
+  [holdout 1152K] BF16-SpR1 (S=   0) -> 4.8065 bpb
+  [holdout 1280K] BF16-SpR1 (S=   0) -> 4.7933 bpb
+  [holdout 1408K] Flt-VAff  (S=   0) -> 4.9065 bpb
+  [holdout 1536K] Flt-LorO  (S= 256) -> 4.7843 bpb
+  [holdout 1664K] Flt-LorO  (S= 256) -> 4.8327 bpb
+  [holdout 1792K] Flt-VAff  (S=   0) -> 4.9092 bpb
+  [holdout 1920K] Flt-LorO  (S= 256) -> 4.7394 bpb
+=> holdout/tensors.bin PURE PLANE-tANS (ZERO LZ!): 5.1596 bpb (vs xz-6: -1.0727 bpb | vs zstd-19: -1.4584 bpb!)
+   Modes: F32-SpR1=25 BF16-SpR1=19 Flt-LorO=11 Flt-VAff=9 
+
+   Smooth 2D PDE Field Ablation (holdout off=1536K, 32KB):
+     Ord-Lor    (S=256) : 5.0416 bpb
+     Flt-LorO   (S=256) : 4.7843 bpb
+     Flt-LorX   (S=256) : 4.9305 bpb
+     Flt-VAff   (S=256) : 4.8703 bpb
+
+--- Non-Tensor Safety Check (12 files) ---
+  train  /binary.macho     : numeric_cand=46/63
+  train  /prose.txt        : numeric_cand= 0/64
+  train  /source.code      : numeric_cand= 0/64
+  train  /structured.json  : numeric_cand= 0/64
+  train  /tabular.csv      : numeric_cand= 0/64
+  train  /web.html         : numeric_cand= 0/64
+  holdout/binary.macho     : numeric_cand=59/72
+  holdout/prose.txt        : numeric_cand= 0/64
+  holdout/source.code      : numeric_cand= 0/64
+  holdout/structured.json  : numeric_cand= 0/64
+  holdout/tabular.csv      : numeric_cand= 0/64
+  holdout/web.html         : numeric_cand= 0/64
+
+--- Apple M4 Single-Core Inverse Tensor Kernel Benchmarks (32KB) ---
+  F32-Sparse-ROTL1               :  1733.3 MB/s
+  BF16-Sparse-ROTL1              :  1356.7 MB/s
+  F32-TrueFloat-2D-Lorenzo       :   352.6 MB/s
+  F32-TrueFloat-2D-XOR           :   360.5 MB/s
+  F32-NEON-VertAffine (2u-u2)    :  5683.0 MB/s
+
+Elapsed: 2.69 s

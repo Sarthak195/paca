@@ -1,0 +1,24 @@
+=== FRONTIER MATH 2: L1d ORDER-1.5 STATIC tANS (256KB BLK vs 512KB/WHOLE) ===
+
+Split/Domain       |  Brot11    XZ-6 |   O1-32   O1-64 | 4x256_32 4x256_64 8x256_64 64x4_32 | 512K_64 | Wh_O1_32 Wh_O15_64
+---------------------------------------------------------------------------------------------------------------------------------
+train/binary.macho |  1.9667  1.8909 |  1.8903  1.9060 |  1.8791  1.8926  1.8946  1.8757 |  1.8765 |  1.8727  1.8668
+train/prose.txt    |  1.7357  1.7508 |  1.7437  1.7438 |  1.7519  1.7493  1.7580  1.7515 |  1.7314 |  1.7373  1.7153
+train/source.code  |  1.2206  1.2419 |  1.2387  1.2363 |  1.2464  1.2427  1.2516  1.2465 |  1.2266 |  1.2361  1.2261
+train/web.html     |  1.1788  1.2117 |  1.1968  1.1945 |  1.1972  1.1928  1.2018  1.1996 |  1.1825 |  1.1898  1.1716
+hold/binary.macho  |  2.4526  2.3675 |  2.4970  2.5407 |  2.4920  2.5340  2.5397  2.4898 |  2.5048 |  2.4640  2.4662
+hold/prose.txt     |  1.8936  1.9153 |  1.9175  1.9169 |  1.9258  1.9211  1.9292  1.9280 |  1.9054 |  1.9089  1.8903
+hold/source.code   |  1.2781  1.2989 |  1.3160  1.3129 |  1.3198  1.3173  1.3240  1.3186 |  1.3043 |  1.3118  1.2952
+hold/web.html      |  1.1667  1.1948 |  1.1959  1.1928 |  1.2016  1.1976  1.2069  1.2009 |  1.1857 |  1.1889  1.1706
+
+=== REAL APPLE M4 SINGLE-CORE 8-LANE tANS DECODE BENCHMARK (128 KiB L1D) ===
+  16cl x 10-bit O1   ( 64 KiB) ->   664.7 MB/s literals (~  1329 MB/s end-to-end @ 25% lit)
+  32cl x  9-bit O1   ( 64 KiB) ->   603.6 MB/s literals (~  1207 MB/s end-to-end @ 25% lit)
+  48cl x  9-bit O1   ( 96 KiB) ->   680.9 MB/s literals (~  1362 MB/s end-to-end @ 25% lit)
+  64cl x  9-bit O1   (128 KiB) ->   620.3 MB/s literals (~  1241 MB/s end-to-end @ 25% lit)
+  32cl x  9-bit O1.5 ( 64 KiB) ->   487.0 MB/s literals (~   974 MB/s end-to-end @ 25% lit)
+  48cl x  9-bit O1.5 ( 96 KiB) ->   481.2 MB/s literals (~   962 MB/s end-to-end @ 25% lit)
+  64cl x  9-bit O1.5 (128 KiB) ->   447.2 MB/s literals (~   894 MB/s end-to-end @ 25% lit)
+  64cl x  8-bit O1.5 ( 64 KiB) ->   482.7 MB/s literals (~   965 MB/s end-to-end @ 25% lit)
+
+Elapsed: 28.68 s

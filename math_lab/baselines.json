@@ -1,0 +1,182 @@
+{
+  "source_code.py": {
+    "size": 1048576,
+    "H0": 4.6444,
+    "H1": 3.4782,
+    "gzip-9": {
+      "bytes": 244871,
+      "bpb": 1.8682,
+      "dec_mbps_cli": 177.3
+    },
+    "zstd-3": {
+      "bytes": 260915,
+      "bpb": 1.9906,
+      "dec_mbps_cli": 155.6
+    },
+    "zstd-19": {
+      "bytes": 209770,
+      "bpb": 1.6004,
+      "dec_mbps_cli": 137.4
+    },
+    "brotli-9": {
+      "bytes": 222246,
+      "bpb": 1.6956,
+      "dec_mbps_cli": 107.7
+    },
+    "xz-6": {
+      "bytes": 205564,
+      "bpb": 1.5683,
+      "dec_mbps_cli": 54.6
+    }
+  },
+  "english_prose.txt": {
+    "size": 1048576,
+    "H0": 4.7114,
+    "H1": 3.7622,
+    "gzip-9": {
+      "bytes": 318610,
+      "bpb": 2.4308,
+      "dec_mbps_cli": 188.4
+    },
+    "zstd-3": {
+      "bytes": 318842,
+      "bpb": 2.4326,
+      "dec_mbps_cli": 145.4
+    },
+    "zstd-19": {
+      "bytes": 267941,
+      "bpb": 2.0442,
+      "dec_mbps_cli": 148.2
+    },
+    "brotli-9": {
+      "bytes": 283382,
+      "bpb": 2.162,
+      "dec_mbps_cli": 131.3
+    },
+    "xz-6": {
+      "bytes": 263644,
+      "bpb": 2.0114,
+      "dec_mbps_cli": 48.6
+    }
+  },
+  "structured_json.json": {
+    "size": 1048576,
+    "H0": 5.2552,
+    "H1": 3.0886,
+    "gzip-9": {
+      "bytes": 126525,
+      "bpb": 0.9653,
+      "dec_mbps_cli": 234.1
+    },
+    "zstd-3": {
+      "bytes": 143250,
+      "bpb": 1.0929,
+      "dec_mbps_cli": 171.1
+    },
+    "zstd-19": {
+      "bytes": 104275,
+      "bpb": 0.7956,
+      "dec_mbps_cli": 147.8
+    },
+    "brotli-9": {
+      "bytes": 117784,
+      "bpb": 0.8986,
+      "dec_mbps_cli": 148.4
+    },
+    "xz-6": {
+      "bytes": 104360,
+      "bpb": 0.7962,
+      "dec_mbps_cli": 71.3
+    }
+  },
+  "binary_macho.bin": {
+    "size": 1048576,
+    "H0": 6.5313,
+    "H1": 4.415,
+    "gzip-9": {
+      "bytes": 441376,
+      "bpb": 3.3674,
+      "dec_mbps_cli": 161.7
+    },
+    "zstd-3": {
+      "bytes": 436705,
+      "bpb": 3.3318,
+      "dec_mbps_cli": 141.0
+    },
+    "zstd-19": {
+      "bytes": 365737,
+      "bpb": 2.7904,
+      "dec_mbps_cli": 108.8
+    },
+    "brotli-9": {
+      "bytes": 380390,
+      "bpb": 2.9021,
+      "dec_mbps_cli": 100.5
+    },
+    "xz-6": {
+      "bytes": 317604,
+      "bpb": 2.4231,
+      "dec_mbps_cli": 37.8
+    }
+  },
+  "struct_table.bin": {
+    "size": 1048576,
+    "H0": 6.138,
+    "H1": 4.5638,
+    "gzip-9": {
+      "bytes": 513258,
+      "bpb": 3.9158,
+      "dec_mbps_cli": 161.8
+    },
+    "zstd-3": {
+      "bytes": 559747,
+      "bpb": 4.2705,
+      "dec_mbps_cli": 144.2
+    },
+    "zstd-19": {
+      "bytes": 391039,
+      "bpb": 2.9834,
+      "dec_mbps_cli": 110.4
+    },
+    "brotli-9": {
+      "bytes": 370730,
+      "bpb": 2.8284,
+      "dec_mbps_cli": 94.1
+    },
+    "xz-6": {
+      "bytes": 241216,
+      "bpb": 1.8403,
+      "dec_mbps_cli": 37.5
+    }
+  },
+  "float_field.f32": {
+    "size": 1048576,
+    "H0": 7.2924,
+    "H1": 6.8263,
+    "gzip-9": {
+      "bytes": 896704,
+      "bpb": 6.8413,
+      "dec_mbps_cli": 128.1
+    },
+    "zstd-3": {
+      "bytes": 949135,
+      "bpb": 7.2413,
+      "dec_mbps_cli": 146.6
+    },
+    "zstd-19": {
+      "bytes": 867751,
+      "bpb": 6.6204,
+      "dec_mbps_cli": 116.9
+    },
+    "brotli-9": {
+      "bytes": 804922,
+      "bpb": 6.1411,
+      "dec_mbps_cli": 71.3
+    },
+    "xz-6": {
+      "bytes": 689388,
+      "bpb": 5.2596,
+      "dec_mbps_cli": 21.0
+    }
+  }
+}

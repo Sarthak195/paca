@@ -1,0 +1,6 @@
+=== Direction 3B (part=2): Optimal Block-DP + Exact-Hash2 + 32M-Token Window + Gram512/1024/2048 ===
+
+=== silesia/mozilla ( 51.22 MB) | zstd-19=2.350, xz-6=2.110 ===
+  x86-BCJ + OptDP-32M : 2.4326 bpb (lit=1.3600 seq=1.0725) | 82.8s
+  Gram512 +OptDP (0.61x): 2.4153 bpb (lit=1.4212 seq=0.9940 dict=0.0001) | NEON=2818 MB/s | 49.8s | BIT-EXACT
+  Gram1024+OptDP (0.55x): 2.4202 bpb (lit=1.4528 seq=0.9671 dict=0.0003) | NEON=3122 MB/s | 45.0s | BIT-EXACT
