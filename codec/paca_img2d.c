@@ -3,7 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
 #include <arm_neon.h>
 #endif
 
@@ -70,7 +70,7 @@ static inline void zz16_to_log76(uint16_t u, uint8_t *sym, uint8_t *ebits, uint1
         *eval  = 0u;
         return;
     }
-    int msb = 31 - __builtin_clz((uint32_t)u); /* 5..15 */
+    int msb = 31 - paca_clz32((uint32_t)u); /* 5..15 */
     int eb  = msb - 2;                         /* 3..13 */
     int sub = (int)((u >> eb) & 3u);
     *sym   = (uint8_t)(32 + (msb - 5) * 4 + sub);
@@ -148,7 +148,7 @@ bool paca_img2d_detect(const uint8_t *in, size_t len, paca_img2d_geom_t *out_geo
     size_t usable = total_px - (size_t)max_S - 16u;
     for (int j = 0; j < 16; j++) pos[j] = (size_t)max_S + (usable * (size_t)j) / 16u;
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     uint16x8_t ref[16];
     for (int j = 0; j < 16; j++) ref[j] = vld1q_u16(px + pos[j]);
 #endif
@@ -156,7 +156,7 @@ bool paca_img2d_detect(const uint8_t *in, size_t len, paca_img2d_geom_t *out_geo
     int n_s = 0;
     for (int S = 32; S <= max_S; S++) {
         uint64_t sum = 0;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         uint32x4_t acc = vdupq_n_u32(0);
         for (int j = 0; j < 16; j++) {
             acc = vpadalq_u16(acc, vabdq_u16(ref[j], vld1q_u16(px + pos[j] - (size_t)S)));
@@ -214,7 +214,7 @@ bool paca_img2d_detect(const uint8_t *in, size_t len, paca_img2d_geom_t *out_geo
         int S = all_c[ci];
         uint64_t tot = 0;
         if (ref_len >= 64u) {
-#if defined(__aarch64__)
+#if PACA_USE_NEON
             for (size_t i = 0; i < ref_len; i += 64u) {
                 uint32x4_t acc = vdupq_n_u32(0);
                 for (int k = 0; k < 8; k++) {
@@ -330,7 +330,7 @@ static void img2d_inverse_8band_neon(const int16_t *band_res, const int16_t *tai
     size_t B = H >> 3;
     size_t H8 = B << 3;
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     for (size_t rl = 0; rl < B; rl++) {
         uint16_t *cur_row        = dst_band + rl * S * 8u;
         const uint16_t *prev_row = (rl > 0) ? (dst_band + (rl - 1u) * S * 8u) : NULL;
@@ -633,8 +633,8 @@ size_t paca_img2d_compress_block(const uint8_t *in, size_t len,
 
     /* Train O1 context clusters (~0.4 ms) so paca_tans_encode_o1_cached reuses ONLY when competitive! */
     {
-        static _Thread_local uint32_t ctx_cnt[256][256];
-        static _Thread_local uint32_t cl_cnt[PACA_TANS_MAX_CLUSTERS][256];
+        static PACA_THREAD_LOCAL uint32_t ctx_cnt[256][256];
+        static PACA_THREAD_LOCAL uint32_t cl_cnt[PACA_TANS_MAX_CLUSTERS][256];
         memset(ctx_cnt, 0, sizeof(ctx_cnt));
         size_t sl = N_px >> 3;
         size_t rem_s = N_px - 8u * sl;
@@ -693,8 +693,8 @@ size_t paca_img2d_compress_block(const uint8_t *in, size_t len,
  * 4. Ultra-Fast Micro-JIT Log76 O1 + NEON Extra-Bit + 8-Band NEON 2D Decompressor
  * ============================================================================ */
 
-static _Thread_local uint8_t *g_img2d_scr = NULL;
-static _Thread_local size_t   g_img2d_scr_cap = 0;
+static PACA_THREAD_LOCAL uint8_t *g_img2d_scr = NULL;
+static PACA_THREAD_LOCAL size_t   g_img2d_scr_cap = 0;
 
 static uint8_t *get_img2d_scr(size_t need) {
     if (need > g_img2d_scr_cap) {
@@ -709,7 +709,7 @@ static uint8_t *get_img2d_scr(size_t need) {
 
 static bool img2d_validate_syms_lt76(const uint8_t *s, size_t n) {
     size_t i = 0;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     uint8x16_t mx = vdupq_n_u8(0);
     for (; i + 16u <= n; i += 16u) {
         mx = vmaxq_u8(mx, vld1q_u8(s + i));
@@ -900,7 +900,7 @@ size_t paca_img2d_decompress_block(const uint8_t *src, size_t src_len,
         memcpy(px_out, dst_raster, N_px * 2u);
     } else {
         size_t j = 0;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         for (; j + 8u <= N_px; j += 8u) {
             uint8x16_t v = vld1q_u8((const uint8_t *)(dst_raster + j));
             vst1q_u8(px_out + j * 2u, vrev16q_u8(v));

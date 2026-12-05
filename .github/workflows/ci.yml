@@ -1,0 +1,196 @@
+name: Cross-OS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-arm64:
+    name: macOS ARM64 (Apple Silicon)
+    runs-on: macos-14
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print toolchain info
+        run: |
+          uname -a
+          clang --version
+          cmake --version
+          python3 --version
+          command -v cargo && cargo --version || true
+          command -v go && go version || true
+
+      - name: Build with Make
+        run: make -j"$(sysctl -n hw.ncpu)" all
+
+      - name: Run Make test suite (C, C++17, Python, Rust, Go)
+        run: make test
+
+      - name: Run verification & adversarial fuzz oracle
+        run: bash scripts/verify_all.sh --no-build --fuzz-cases 16
+
+      - name: Build & test with CMake
+        run: |
+          cmake -B build-cmake -DCMAKE_BUILD_TYPE=Release -DPACA_BUILD_TESTS=ON
+          cmake --build build-cmake -j"$(sysctl -n hw.ncpu)"
+          ctest --test-dir build-cmake --output-on-failure
+
+  linux-x86_64:
+    name: Linux x86-64 (Make + CMake)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print toolchain info
+        run: |
+          uname -a
+          cc --version
+          c++ --version
+          cmake --version
+          python3 --version
+          command -v cargo && cargo --version || true
+          command -v go && go version || true
+
+      - name: Build with Make
+        run: make -j"$(nproc)" all
+
+      - name: Run Make test suite (C, C++17, Python, Rust, Go)
+        run: make test
+
+      - name: Run verification & adversarial fuzz oracle
+        run: bash scripts/verify_all.sh --no-build --fuzz-cases 16
+
+      - name: Build & test with CMake (portable x86-64)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DPACA_BUILD_TESTS=ON -DPACA_PORTABLE=ON
+          cmake --build build -j"$(nproc)"
+          ctest --test-dir build --output-on-failure
+          PACA_LIB_PATH="$PWD/build/libpaca.so" python3 bindings/python/test_paca.py
+          python3 hillclimb/runner.py verify \
+            --name paca-cmake-L9 \
+            --compress-cmd "$PWD/build/paca -9 c {in} {out}" \
+            --decompress-cmd "$PWD/build/paca d {in} {out}" \
+            --fuzz-cases 8
+
+  linux-arm64:
+    name: Linux ARM64 (Make + CMake)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure build toolchain
+        run: |
+          if ! command -v gcc >/dev/null 2>&1 || ! command -v g++ >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || ! command -v cmake >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends build-essential cmake python3
+          fi
+          uname -a
+          cc --version
+          c++ --version
+          cmake --version
+          python3 --version
+          command -v cargo && cargo --version || true
+          command -v go && go version || true
+
+      - name: Build with Make
+        run: make -j"$(nproc)" all
+
+      - name: Run Make test suite (C, C++17, Python, Rust, Go)
+        run: make test
+
+      - name: Run verification & adversarial fuzz oracle
+        run: bash scripts/verify_all.sh --no-build --fuzz-cases 16
+
+      - name: Build & test with CMake
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DPACA_BUILD_TESTS=ON
+          cmake --build build -j"$(nproc)"
+          ctest --test-dir build --output-on-failure
+
+  windows-x86_64-msvc:
+    name: Windows x86-64 (MSVC + CMake)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print toolchain info
+        shell: pwsh
+        run: |
+          cmake --version
+          python --version
+          if (Get-Command cargo -ErrorAction SilentlyContinue) { cargo --version }
+
+      - name: Configure & build with CMake (MSVC Release)
+        shell: pwsh
+        run: |
+          cmake -B build -DPACA_BUILD_TESTS=ON
+          cmake --build build --config Release --parallel
+
+      - name: Run C++17 CTest suite
+        shell: pwsh
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Run C CLI round-trip smoke test
+        shell: pwsh
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP "paca_cli_smoke"
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          $inFile = Join-Path $tmp "in.bin"
+          $compFile = Join-Path $tmp "out.paca"
+          $decFile = Join-Path $tmp "dec.bin"
+          [System.IO.File]::WriteAllText(
+            $inFile,
+            ("PACA Windows MSVC CLI smoke test payload - repeated 0123456789`n" * 64)
+          )
+          .\build\Release\paca.exe -3 c $inFile $compFile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\build\Release\paca.exe d $compFile $decFile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $h1 = (Get-FileHash $inFile -Algorithm SHA256).Hash
+          $h2 = (Get-FileHash $decFile -Algorithm SHA256).Hash
+          if ($h1 -ne $h2) {
+            throw "Windows CLI round-trip SHA-256 mismatch: $h1 != $h2"
+          }
+          Write-Host "PASS (Windows C CLI round-trip SHA-256=$h1)"
+
+      - name: Run Python binding tests
+        shell: pwsh
+        run: python bindings/python/test_paca.py
+
+      - name: Run Rust binding tests
+        shell: pwsh
+        run: |
+          if (Get-Command cargo -ErrorAction SilentlyContinue) {
+            $env:PATH = "$PWD\build\Release;$env:PATH"
+            cargo test --manifest-path bindings/rust/Cargo.toml
+          } else {
+            Write-Host "SKIP (cargo not found on PATH)"
+          }
+
+      - name: Run verification & adversarial fuzz oracle
+        shell: pwsh
+        run: |
+          foreach ($lvl in @(1, 3, 6, 9)) {
+            Write-Host "--- Windows Oracle: PACA level -$lvl ---"
+            python hillclimb/runner.py verify `
+              --name "paca-win-L$lvl" `
+              --compress-cmd "$PWD\build\Release\paca.exe -$lvl c {in} {out}" `
+              --decompress-cmd "$PWD\build\Release\paca.exe d {in} {out}" `
+              --fuzz-cases 12
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

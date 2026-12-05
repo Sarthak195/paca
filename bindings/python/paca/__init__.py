@@ -41,6 +41,7 @@ class PacaError(RuntimeError):
 
 _LIB: ctypes.CDLL | None = None
 _LIB_PATH: str | None = None
+_DLL_DIR_HANDLES: list[object] = []
 
 
 def _candidate_library_names() -> list[str]:
@@ -53,7 +54,7 @@ def _candidate_library_names() -> list[str]:
 
 
 def _locate_library() -> str:
-    # 1. Explicit environment variable override
+    # 1. Explicit environment variable overrides
     env_path = os.environ.get("PACA_LIB_PATH")
     if env_path:
         p = Path(env_path)
@@ -65,23 +66,46 @@ def _locate_library() -> str:
     pkg_dir = Path(__file__).resolve().parent
     # bindings/python/paca -> repo root is 3 levels up
     repo_root = pkg_dir.parent.parent.parent
+    is_windows = platform.system() == "Windows"
 
-    search_dirs: list[Path] = [
-        pkg_dir,
-        repo_root / "codec",
-        repo_root / "build",
-        Path("/usr/local/lib"),
-        Path("/opt/homebrew/lib"),
-        Path("/usr/lib/aarch64-linux-gnu"),
-        Path("/usr/lib/x86_64-linux-gnu"),
-        Path("/usr/lib64"),
-        Path("/usr/lib"),
-    ]
+    search_dirs: list[Path] = []
+
+    env_dir = os.environ.get("PACA_LIB_DIR")
+    if env_dir:
+        search_dirs.append(Path(env_dir))
 
     for env_var in ("DYLD_LIBRARY_PATH", "LD_LIBRARY_PATH"):
         for entry in os.environ.get(env_var, "").split(os.pathsep):
             if entry:
-                search_dirs.insert(0, Path(entry))
+                search_dirs.append(Path(entry))
+
+    search_dirs.extend(
+        [
+            pkg_dir,
+            repo_root / "codec",
+            repo_root / "build" / "Release",
+            repo_root / "build" / "RelWithDebInfo",
+            repo_root / "build" / "MinSizeRel",
+            repo_root / "build" / "Debug",
+            repo_root / "build",
+        ]
+    )
+
+    if is_windows:
+        for entry in os.environ.get("PATH", "").split(os.pathsep):
+            if entry:
+                search_dirs.append(Path(entry))
+    else:
+        search_dirs.extend(
+            [
+                Path("/usr/local/lib"),
+                Path("/opt/homebrew/lib"),
+                Path("/usr/lib/aarch64-linux-gnu"),
+                Path("/usr/lib/x86_64-linux-gnu"),
+                Path("/usr/lib64"),
+                Path("/usr/lib"),
+            ]
+        )
 
     for d in search_dirs:
         if not d.is_dir():
@@ -96,8 +120,9 @@ def _locate_library() -> str:
         return found
 
     raise PacaError(
-        "Could not locate libpaca shared library. Build it with `make` in the "
-        "repository root, install it to /usr/local/lib, or set PACA_LIB_PATH."
+        "Could not locate libpaca shared library. Build it with `make` (Unix) or "
+        "`cmake -B build && cmake --build build --config Release` (Windows/CMake), "
+        "install it to a system library directory, or set PACA_LIB_PATH / PACA_LIB_DIR."
     )
 
 
@@ -105,8 +130,14 @@ def _get_lib() -> ctypes.CDLL:
     global _LIB, _LIB_PATH
     if _LIB is None:
         path = _locate_library()
+        resolved = Path(path).resolve()
+        if hasattr(os, "add_dll_directory") and resolved.parent.is_dir():
+            try:
+                _DLL_DIR_HANDLES.append(os.add_dll_directory(str(resolved.parent)))
+            except OSError:
+                pass
         try:
-            lib = ctypes.CDLL(path)
+            lib = ctypes.CDLL(str(resolved) if resolved.is_file() else path)
         except OSError as exc:
             raise PacaError(f"Failed to load libpaca from {path}: {exc}") from exc
 

@@ -2,7 +2,7 @@
 
 #include <stdlib.h>
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
 #include <arm_neon.h>
 #endif
 
@@ -154,7 +154,7 @@ static inline size_t fmt_i64_exact_fk(char *out, int64_t val, int fixed_w, int f
     }
     if (__builtin_expect(neg, 0)) tmp[--pos] = '-';
     size_t len = (size_t)(32 - pos);
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     if (__builtin_expect(len <= 16, 1)) {
         vst1q_u8((uint8_t *)out, vld1q_u8((const uint8_t *)(tmp + pos)));
     } else {
@@ -278,7 +278,7 @@ static inline size_t fmt_i64_with_sep(uint8_t *out, int64_t val, int fixed_w, in
     }
     if (__builtin_expect(neg, 0)) tmp[--pos] = '-';
     size_t len = (size_t)(32 - pos);
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     if (__builtin_expect(len <= 16, 1)) {
         vst1q_u8(out, vld1q_u8((const uint8_t *)(tmp + pos)));
     } else {
@@ -332,7 +332,7 @@ static inline bool read_uvarint_fast(const uint8_t **pp, const uint8_t *pe, uint
 }
 
 /* Always-inlined tiny register-only formatters (ZERO call overhead, ZERO stack stall!) */
-static inline __attribute__((always_inline))
+PACA_INLINE
 size_t fmt_fw6_sep(uint8_t *out, int64_t val, uint8_t sep) {
     if (__builtin_expect((uint64_t)val >= 1000000ULL, 0)) {
         return fmt_i64_with_sep(out, val, 6, 0, sep);
@@ -350,7 +350,7 @@ size_t fmt_fw6_sep(uint8_t *out, int64_t val, uint8_t sep) {
     return 7;
 }
 
-static inline __attribute__((always_inline))
+PACA_INLINE
 uint64_t fmt_8digits_u32(uint32_t u) {
     uint32_t hi4 = u / 10000u, lo4 = u - hi4 * 10000u;
     uint32_t d0 = hi4 / 100u, d1 = hi4 - d0 * 100u;
@@ -361,7 +361,7 @@ uint64_t fmt_8digits_u32(uint32_t u) {
            ((uint64_t)kDigits2U16[d3] << 48);
 }
 
-static inline __attribute__((always_inline))
+PACA_INLINE
 size_t fmt_fk0_sep(uint8_t *out, int64_t val, uint8_t sep) {
     int neg = (val < 0);
     uint64_t uv = neg ? (uint64_t)(-(val + 1)) + 1ULL : (uint64_t)val;
@@ -422,7 +422,7 @@ size_t fmt_fk0_sep(uint8_t *out, int64_t val, uint8_t sep) {
     return fmt_i64_with_sep(out, val, 0, 0, sep);
 }
 
-static inline __attribute__((always_inline))
+PACA_INLINE
 size_t fmt_fk2_sep(uint8_t *out, int64_t val, uint8_t sep) {
     int neg = (val < 0);
     uint64_t uv = neg ? (uint64_t)(-(val + 1)) + 1ULL : (uint64_t)val;
@@ -454,7 +454,7 @@ size_t fmt_fk2_sep(uint8_t *out, int64_t val, uint8_t sep) {
     return fmt_i64_with_sep(out, val, 0, 2, sep);
 }
 
-static inline __attribute__((always_inline))
+PACA_INLINE
 size_t fmt_fk4_sep(uint8_t *out, int64_t val, uint8_t sep) {
     int neg = (val < 0);
     uint64_t uv = neg ? (uint64_t)(-(val + 1)) + 1ULL : (uint64_t)val;
@@ -1103,9 +1103,9 @@ size_t paca_columnar_compress_block(const uint8_t *in, size_t len, int level,
  * Fast Bounds-Safe NEON Single-Pass Columnar Inverse Decoder
  * ============================================================================ */
 
-static _Thread_local uint8_t *g_col_arena = NULL;
-static _Thread_local size_t   g_col_arena_cap = 0;
-static _Thread_local int64_t  g_col_key_acc[64][256];
+static PACA_THREAD_LOCAL uint8_t *g_col_arena = NULL;
+static PACA_THREAD_LOCAL size_t   g_col_arena_cap = 0;
+static PACA_THREAD_LOCAL int64_t  g_col_key_acc[64][256];
 
 static uint8_t *get_col_arena(size_t need) {
     if (need > g_col_arena_cap) {
@@ -1351,7 +1351,7 @@ size_t paca_columnar_decompress_block(const uint8_t *src, size_t src_len,
                             uint8_t idx = p[row];
                             if (__builtin_expect(idx >= nv || p1_cur + 16 > p1_end, 0)) return PACA_ERROR;
                             uint8_t fl = vl_sep[idx];
-#if defined(__aarch64__)
+#if PACA_USE_NEON
                             vst1q_u8(p1_cur, vld1q_u8(vf_sep[idx]));
 #else
                             memcpy(p1_cur, vf_sep[idx], fl);
@@ -1570,7 +1570,7 @@ size_t paca_columnar_decompress_block(const uint8_t *src, size_t src_len,
                         return PACA_ERROR;
                     }
                     uint32_t fl = vl + 1u;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
                     if (__builtin_expect(vl <= 15u, 1)) {
                         vst1q_u8(p1_cur, vld1q_u8(p));
                         p1_cur[vl] = sep;
@@ -1601,11 +1601,16 @@ size_t paca_columnar_decompress_block(const uint8_t *src, size_t src_len,
         }
 
         /* Pass 2: Branchless NEON Row Stitch (ZERO column-type branches!) */
+#if PACA_USE_NEON
         const size_t max_fast_row16 = (size_t)n_cols * 16u + 16u;
         const size_t max_fast_row32 = (size_t)n_cols * 32u + 32u;
+#else
+        (void)all_le16;
+        (void)all_le32;
+#endif
         for (uint32_t row = 0; row < n_lines; row++) {
             if (__builtin_expect((reg_mask[row >> 3] >> (row & 7u)) & 1u, 1)) {
-#if defined(__aarch64__)
+#if PACA_USE_NEON
                 if (__builtin_expect(all_le16 && row + 1u < n_lines && dst + max_fast_row16 <= out_end, 1)) {
                     for (uint32_t c = 0; c < n_cols; c++) {
                         uint32_t fl = *c_len[c]++;
@@ -1631,7 +1636,7 @@ size_t paca_columnar_decompress_block(const uint8_t *src, size_t src_len,
                         uint32_t fl = *c_len[c]++;
                         uint32_t copy_n = (drop_last_nl && c + 1u == n_cols) ? (fl - 1u) : fl;
                         if (__builtin_expect((size_t)(out_end - dst) < copy_n, 0)) return PACA_ERROR;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
                         if (__builtin_expect(copy_n <= 16u && dst + 16 <= out_end, 1)) {
                             vst1q_u8(dst, vld1q_u8(c_ptr[c]));
                         } else
@@ -1681,7 +1686,7 @@ size_t paca_columnar_decompress_block(const uint8_t *src, size_t src_len,
                     row_dict_val[c] = idx;
                     uint8_t vl = vocab_fast_len[c][idx];
                     if ((size_t)(out_end - dst) < vl) return PACA_ERROR;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
                     if (__builtin_expect(vocab_all_le16[c] && dst + 16 <= out_end, 1)) {
                         vst1q_u8(dst, vld1q_u8(vocab_fast[c][idx]));
                     } else
@@ -1737,7 +1742,7 @@ size_t paca_columnar_decompress_block(const uint8_t *src, size_t src_len,
                     if (lcur[c] >= lcur_end[c]) return PACA_ERROR;
                     uint8_t fl = *lcur[c]++;
                     if ((size_t)(cur_end[c] - cur[c]) < fl || (size_t)(out_end - dst) < fl) return PACA_ERROR;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
                     if (__builtin_expect(fl <= 16 && dst + 16 <= out_end, 1)) {
                         vst1q_u8(dst, vld1q_u8(cur[c]));
                     } else

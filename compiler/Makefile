@@ -1,8 +1,19 @@
 CC        ?= clang
 AR        ?= ar
-CPU_FLAGS ?= -mcpu=native
+UNAME_M   := $(shell uname -m)
+
+ifeq ($(PORTABLE),1)
+  CPU_FLAGS ?= -DPACA_PORTABLE_C=1
+else ifeq ($(UNAME_M),arm64)
+  CPU_FLAGS ?= -mcpu=native
+else ifeq ($(UNAME_M),aarch64)
+  CPU_FLAGS ?= -mcpu=native
+else
+  CPU_FLAGS ?= -march=native
+endif
+
 CFLAGS    := -O3 $(CPU_FLAGS) -std=c11 -Wall -Wextra -Wno-unused-function -fPIC
-LDFLAGS   :=
+LDFLAGS   := -lm
 
 LIB_SRCS := paca_ir.c arm64_emit.c jit_compiler.c
 LIB_OBJS := $(LIB_SRCS:.c=.o)

@@ -3,7 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
 #include <arm_neon.h>
 #endif
 
@@ -72,7 +72,7 @@ static inline void st_u64_to_log256(uint64_t u, uint8_t *sym, int *ebits, uint64
         *eval  = 0ULL;
         return;
     }
-    int msb = 63 - __builtin_clzll(u); /* 4..63 */
+    int msb = 63 - paca_clz64(u); /* 4..63 */
     int eb  = msb - 2;                 /* 2..61 */
     int sub = (int)((u >> eb) & 3ULL);
     *sym   = (uint8_t)(16 + (msb - 4) * 4 + sub); /* 16..255 */
@@ -124,7 +124,7 @@ int paca_struct_detect(const uint8_t *in, size_t len) {
     scores[0] = 255.0;
     for (int w = 1; w <= 64; w++) {
         uint64_t sum = 0;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         uint32x4_t acc32 = vdupq_n_u32(0);
         for (size_t i = 0; i < sample_len; i += 64u) {
             uint16x8_t acc16 = vdupq_n_u16(0);
@@ -802,8 +802,8 @@ size_t paca_struct_compress_block(const uint8_t *in, size_t len,
 }
 
 /* Thread-local decoder scratch for zero per-block mallocs on sao! */
-static _Thread_local uint8_t *g_st_scr = NULL;
-static _Thread_local size_t   g_st_scr_cap = 0;
+static PACA_THREAD_LOCAL uint8_t *g_st_scr = NULL;
+static PACA_THREAD_LOCAL size_t   g_st_scr_cap = 0;
 
 static uint8_t *get_st_scr(size_t need) {
     if (need > g_st_scr_cap) {
@@ -971,7 +971,7 @@ size_t paca_struct_decompress_block(const uint8_t *src, size_t src_len,
             if (!paca_br_check_clean_eof(&br)) return PACA_ERROR;
 
             size_t i = 0;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
             const uint64x2_t one  = vdupq_n_u64(1ULL);
             const uint64x2_t sign = vdupq_n_u64(0x8000000000000000ULL);
             for (; i + 2u <= M; i += 2u) {

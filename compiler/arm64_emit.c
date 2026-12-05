@@ -1,17 +1,36 @@
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "arm64_emit.h"
 
 #include <errno.h>
-#include <libkern/OSCacheControl.h>
-#include <mach/mach_time.h>
-#include <pthread.h>
-#include <pthread/qos.h>
 #include <string.h>
-#include <sys/mman.h>
-#include <unistd.h>
+
+#if PACA_USE_ARM64_JIT
+#  if defined(__APPLE__)
+#    include <libkern/OSCacheControl.h>
+#    include <mach/mach_time.h>
+#    include <pthread.h>
+#    include <pthread/qos.h>
+#    include <sys/mman.h>
+#    include <unistd.h>
+#  else
+#    include <sys/mman.h>
+#    include <time.h>
+#    include <unistd.h>
+#  endif
+#elif defined(_WIN32)
+#  include <time.h>
+#else
+#  include <time.h>
+#endif
 
 /* ============================================================================
- * Timing & Apple Silicon Clock Calibration
+ * Timing & Clock Calibration
  * ============================================================================ */
+
+#if PACA_USE_ARM64_JIT && defined(__APPLE__)
 
 static mach_timebase_info_data_t g_tb = {0, 0};
 
@@ -25,12 +44,35 @@ uint64_t paca_now_ns(void) {
 }
 
 void paca_request_pcore(void) {
-#if defined(__APPLE__)
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
-#endif
 }
 
+#elif !defined(_WIN32)
+
+uint64_t paca_now_ns(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+}
+
+void paca_request_pcore(void) {
+}
+
+#else
+
+uint64_t paca_now_ns(void) {
+    struct timespec ts;
+    if (timespec_get(&ts, TIME_UTC) == 0) return 0;
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+}
+
+void paca_request_pcore(void) {
+}
+
+#endif
+
 double paca_calibrate_ghz(void) {
+#if PACA_USE_ARM64_JIT
     paca_request_pcore();
     const uint64_t iters = 4000000ULL;
     const uint64_t ops   = iters * 8ULL;
@@ -67,19 +109,25 @@ double paca_calibrate_ghz(void) {
     }
     (void)sink;
     return best_ghz > 0.0 ? best_ghz : 4.0;
+#else
+    return 0.0;
+#endif
 }
 
 /* ============================================================================
- * MAP_JIT Executable Memory Arena
+ * Executable Memory Arena (macOS MAP_JIT / Linux mmap+mprotect / Portable Stub)
  * ============================================================================ */
 
 int paca_arena_init(paca_jit_arena_t *arena, size_t min_bytes) {
+    if (!arena) return -1;
     memset(arena, 0, sizeof(*arena));
+#if PACA_USE_ARM64_JIT
     long ps = sysconf(_SC_PAGESIZE);
     if (ps <= 0) ps = 16384;
     size_t cap = ((min_bytes + (size_t)ps - 1) / (size_t)ps) * (size_t)ps;
     if (cap == 0) cap = (size_t)ps;
 
+#  if defined(__APPLE__)
     void *mem = mmap(NULL, cap,
                      PROT_READ | PROT_WRITE | PROT_EXEC,
                      MAP_PRIVATE | MAP_ANON | MAP_JIT,
@@ -89,12 +137,28 @@ int paca_arena_init(paca_jit_arena_t *arena, size_t min_bytes) {
     arena->base = (uint8_t *)mem;
     arena->capacity = cap;
     arena->used = 0;
-#if defined(__APPLE__) && defined(__aarch64__)
     arena->wx_protect_supported = (pthread_jit_write_protect_supported_np() != 0);
-#else
-    arena->wx_protect_supported = false;
-#endif
     return 0;
+#  else
+#    ifndef MAP_ANONYMOUS
+#      define MAP_ANONYMOUS MAP_ANON
+#    endif
+    void *mem = mmap(NULL, cap,
+                     PROT_READ | PROT_WRITE,
+                     MAP_PRIVATE | MAP_ANONYMOUS,
+                     -1, 0);
+    if (mem == MAP_FAILED) return -errno;
+
+    arena->base = (uint8_t *)mem;
+    arena->capacity = cap;
+    arena->used = 0;
+    arena->wx_protect_supported = true;
+    return 0;
+#  endif
+#else
+    (void)min_bytes;
+    return -1;
+#endif
 }
 
 void paca_arena_reset(paca_jit_arena_t *arena) {
@@ -102,35 +166,53 @@ void paca_arena_reset(paca_jit_arena_t *arena) {
 }
 
 void paca_arena_destroy(paca_jit_arena_t *arena) {
+#if PACA_USE_ARM64_JIT
     if (arena && arena->base) {
         munmap(arena->base, arena->capacity);
         memset(arena, 0, sizeof(*arena));
     }
+#else
+    if (arena) memset(arena, 0, sizeof(*arena));
+#endif
 }
 
 void paca_arena_begin_write(paca_jit_arena_t *arena) {
-#if defined(__APPLE__) && defined(__aarch64__)
+#if PACA_USE_ARM64_JIT
+#  if defined(__APPLE__)
     if (arena && arena->wx_protect_supported) {
         pthread_jit_write_protect_np(0);
     }
+#  else
+    if (arena && arena->base && arena->capacity > 0) {
+        (void)mprotect(arena->base, arena->capacity, PROT_READ | PROT_WRITE);
+    }
+#  endif
 #else
     (void)arena;
 #endif
 }
 
 void paca_arena_end_write(paca_jit_arena_t *arena, void *code_ptr, size_t byte_len) {
-#if defined(__APPLE__) && defined(__aarch64__)
+#if PACA_USE_ARM64_JIT
+#  if defined(__APPLE__)
     if (arena && arena->wx_protect_supported) {
         pthread_jit_write_protect_np(1);
     }
     if (code_ptr && byte_len > 0) {
         sys_icache_invalidate(code_ptr, byte_len);
     }
-#else
-    (void)arena;
+#  else
+    if (arena && arena->base && arena->capacity > 0) {
+        (void)mprotect(arena->base, arena->capacity, PROT_READ | PROT_EXEC);
+    }
     if (code_ptr && byte_len > 0) {
         __builtin___clear_cache((char *)code_ptr, (char *)code_ptr + byte_len);
     }
+#  endif
+#else
+    (void)arena;
+    (void)code_ptr;
+    (void)byte_len;
 #endif
 }
 
@@ -139,6 +221,7 @@ void paca_arena_end_write(paca_jit_arena_t *arena, void *code_ptr, size_t byte_l
  * ============================================================================ */
 
 int a64_buf_init(a64_buf_t *b, paca_jit_arena_t *arena, size_t max_insns) {
+    if (!b || !arena || !arena->base) return -EINVAL;
     size_t aligned = (arena->used + 15u) & ~15u;
     size_t need = max_insns * sizeof(uint32_t);
     if (aligned + need > arena->capacity) return -ENOMEM;

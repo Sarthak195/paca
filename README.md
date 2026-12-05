@@ -68,7 +68,12 @@ PACA breaks the classical serial entropy / exact-LZ77 wall through six composabl
 
 ## Quick Start & Installation
 
-> **Platform Support:** PACA targets **ARM64 (Apple Silicon M1–M4 on macOS & Linux `aarch64`)** with NEON + ARM64 Micro-JIT. Requires `clang` (or `gcc`) and `make` (or `cmake >= 3.16`).
+> **Platform Support:** PACA builds and runs across **macOS (ARM64 & x86-64)**, **Linux (ARM64 & x86-64)**, and **Windows (x86-64 MSVC & MinGW)** with **100% bit-exact cross-architecture bitstream interoperability** (verified across ARM64 NEON+JIT ↔ x86-64 SSE4.2 ↔ Portable C11):
+> - **macOS ARM64 (Apple Silicon M1–M4):** Full NEON + `MAP_JIT` ARM64 Micro-JIT + ARMv8 4-way CRC32C
+> - **Linux ARM64 (`aarch64`):** Full NEON + POSIX `mmap`/`mprotect` ARM64 Micro-JIT + ARMv8 4-way CRC32C
+> - **Linux / macOS / Windows x86-64 & Portable C11:** Portable C11 SIMD-free fallback + x86-64 SSE4.2 4-way hardware CRC32C (or slicing-by-8 C11 fallback) + Windows `paca.dll` export support.
+>
+> Verified automatically on every push via [GitHub Actions CI](.github/workflows/ci.yml) (`macos-14`, `ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`).
 
 ### Build from Source
 

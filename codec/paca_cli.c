@@ -7,6 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 static void print_usage(FILE *f) {
     fprintf(f,
             "Usage:\n"
@@ -115,6 +120,10 @@ static bool write_all_file(const char *path, const uint8_t *buf, size_t len) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     int level = PACA_DEFAULT_LEVEL;
     char mode = 0;
     const char *in_path = NULL;

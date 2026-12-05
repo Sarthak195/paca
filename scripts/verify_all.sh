@@ -47,6 +47,24 @@ done
 
 PYTHON="${PYTHON:-python3}"
 
+UNAME_S="$(uname -s)"
+if [[ "${UNAME_S}" == "Darwin" ]]; then
+  SHLIB_NAME="libpaca.dylib"
+else
+  SHLIB_NAME="libpaca.so"
+fi
+SHLIB_PATH="${REPO_ROOT}/codec/${SHLIB_NAME}"
+
+detect_jobs() {
+  if command -v nproc >/dev/null 2>&1; then
+    nproc
+  elif command -v sysctl >/dev/null 2>&1; then
+    sysctl -n hw.ncpu 2>/dev/null || echo 4
+  else
+    echo 4
+  fi
+}
+
 STEP_NAMES=()
 STEP_STATUS=()
 STEP_DETAIL=()
@@ -66,25 +84,28 @@ record_step() {
 
 echo "==========================================================================="
 echo "PACA Independent Verification Suite"
-echo "Repo: ${REPO_ROOT} | Platform: $(uname -s) $(uname -m)"
+echo "Repo: ${REPO_ROOT} | Platform: ${UNAME_S} $(uname -m)"
 echo "==========================================================================="
 
 # 1. Build
 if [[ "${DO_BUILD}" -eq 1 ]]; then
+  JOBS="$(detect_jobs)"
   echo ""
-  echo "[1/3] Building compiler + codec (make all)..."
-  if make all; then
-    record_step "Build (make all)" "PASS" "compiler/libpaca_jit.a + codec/paca + libpaca"
+  echo "[1/3] Building compiler + codec (make -j${JOBS} all)..."
+  if make -j"${JOBS}" all; then
+    record_step "Build (make all)" "PASS" "compiler/libpaca_jit.a + codec/paca + ${SHLIB_NAME}"
   else
     record_step "Build (make all)" "FAIL" "make all returned non-zero"
   fi
 else
   echo ""
   echo "[1/3] Skipping build (--no-build)"
-  if [[ -x "${REPO_ROOT}/codec/paca" ]]; then
-    record_step "Build (pre-built)" "PASS" "using existing codec/paca + libpaca"
-  else
+  if [[ -x "${REPO_ROOT}/codec/paca" && -f "${SHLIB_PATH}" ]]; then
+    record_step "Build (pre-built)" "PASS" "using existing codec/paca + ${SHLIB_NAME}"
+  elif [[ ! -x "${REPO_ROOT}/codec/paca" ]]; then
     record_step "Build (pre-built)" "FAIL" "codec/paca not found"
+  else
+    record_step "Build (pre-built)" "FAIL" "codec/${SHLIB_NAME} not found"
   fi
 fi
 

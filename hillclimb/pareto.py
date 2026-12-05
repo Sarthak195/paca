@@ -18,7 +18,7 @@ Features:
 
 from __future__ import annotations
 
-import fcntl
+import contextlib
 import json
 import math
 import os
@@ -28,6 +28,24 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+try:
+    import fcntl  # type: ignore[import-not-found]
+except ImportError:  # Windows
+    fcntl = None  # type: ignore[assignment]
+
+
+@contextlib.contextmanager
+def _file_lock(fh: Any, *, exclusive: bool) -> Any:
+    """Advisory file lock on POSIX; no-op fallback on Windows."""
+    if fcntl is not None:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    else:
+        yield
 
 
 DEFAULT_ARCHIVE_DIR = Path(__file__).resolve().parent / "archive"
@@ -704,8 +722,7 @@ class ParetoArchive:
             return []
         records: List[ExperimentRecord] = []
         with open(self.ledger_path, "r", encoding="utf-8") as fh:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_SH)
-            try:
+            with _file_lock(fh, exclusive=False):
                 for line_no, raw in enumerate(fh, start=1):
                     line = raw.strip()
                     if not line:
@@ -717,8 +734,6 @@ class ParetoArchive:
                         raise ValueError(
                             f"Corrupt ledger entry at {self.ledger_path}:{line_no}: {exc}"
                         ) from exc
-            finally:
-                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
         return records
 
     def append(self, record: ExperimentRecord) -> None:
@@ -726,13 +741,10 @@ class ParetoArchive:
         self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(record.to_dict(), sort_keys=True) + "\n"
         with open(self.ledger_path, "a", encoding="utf-8") as fh:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-            try:
+            with _file_lock(fh, exclusive=True):
                 fh.write(payload)
                 fh.flush()
                 os.fsync(fh.fileno())
-            finally:
-                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
     def register(
         self,

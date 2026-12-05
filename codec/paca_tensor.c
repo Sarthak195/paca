@@ -1,9 +1,11 @@
+#if !defined(_MSC_VER)
 #pragma STDC FP_CONTRACT OFF
+#endif
 #include "paca_internal.h"
 
 #include <stdlib.h>
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
 #include <arm_neon.h>
 #endif
 
@@ -232,7 +234,7 @@ static void tensor_sub_fwd(const uint8_t *in, size_t n, int mode, int param,
     /* TMODE_FP32_VAFF_ORD */
     size_t S = kTensorStrides[param % 6];
     size_t cnt = n >> 2, rem = n & 3u;
-    static _Thread_local uint32_t raw[PACA_TENSOR_SUB_SIZE / 4];
+    static PACA_THREAD_LOCAL uint32_t raw[PACA_TENSOR_SUB_SIZE / 4];
     memcpy(raw, in, cnt * 4);
     uint8_t *p3 = buf, *p2 = buf + cnt, *p1 = buf + 2 * cnt, *p0 = buf + 3 * cnt;
     for (size_t i = 0; i < cnt; i++) {
@@ -443,12 +445,12 @@ size_t paca_tensor_compress_block(const uint8_t *in, size_t len, int level,
  * Ultra-Fast NEON Inverse Tensor Sub-Block Decoder (Zero Per-Block Malloc!)
  * ============================================================================ */
 
-static _Thread_local uint8_t g_tdec_scratch[PACA_TENSOR_SUB_SIZE * 2u + 16384u] __attribute__((aligned(64)));
+static PACA_THREAD_LOCAL PACA_ALIGN(64) uint8_t g_tdec_scratch[PACA_TENSOR_SUB_SIZE * 2u + 16384u];
 
-#if defined(__aarch64__)
-static uint8_t g_bf16_sparse_tbl[256][16] __attribute__((aligned(64)));
-static uint8_t g_fp32_sparse_tbl[16][16]  __attribute__((aligned(64)));
-static uint8_t g_popcnt8[256]             __attribute__((aligned(64)));
+#if PACA_USE_NEON
+static PACA_ALIGN(64) uint8_t g_bf16_sparse_tbl[256][16];
+static PACA_ALIGN(64) uint8_t g_fp32_sparse_tbl[16][16];
+static PACA_ALIGN(64) uint8_t g_popcnt8[256];
 static bool    g_tensor_tbl_init = false;
 
 static void init_tensor_sparse_tables(void) {
@@ -526,18 +528,18 @@ static inline uint32_t count_mask_bits(const uint8_t *mask, size_t cnt) {
     while (i + 8 <= full_bytes) {
         uint64_t w;
         memcpy(&w, mask + i, 8);
-        pop += (uint32_t)__builtin_popcountll(w);
+        pop += paca_popcnt64(w);
         i += 8;
     }
     while (i < full_bytes) {
-        pop += (uint32_t)__builtin_popcount(mask[i]);
+        pop += paca_popcnt32(mask[i]);
         i++;
     }
     size_t rem_bits = cnt & 7u;
     if (rem_bits > 0) {
         uint8_t b = mask[full_bytes];
         if ((b >> rem_bits) != 0) return UINT32_MAX; /* Non-zero padding bit = corrupted! */
-        pop += (uint32_t)__builtin_popcount(b);
+        pop += paca_popcnt32(b);
     }
     return pop;
 }
@@ -574,7 +576,7 @@ size_t paca_tensor_decompress_block(const uint8_t *src, size_t src_len,
                 spos += c;
             }
             size_t i = 0;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
             for (; i + 16 <= cnt; i += 16) {
                 neon_interleave_rotr32_16(p0 + i, p1 + i, p2 + i, p3 + i, sub_out + 4 * i);
             }
@@ -602,7 +604,7 @@ size_t paca_tensor_decompress_block(const uint8_t *src, size_t src_len,
             spos += c;
 
             size_t i = 0;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
             for (; i + 16 <= cnt; i += 16) {
                 neon_interleave_rotr16_16(p0 + i, p1 + i, sub_out + 2 * i);
             }
@@ -644,7 +646,7 @@ size_t paca_tensor_decompress_block(const uint8_t *src, size_t src_len,
 
             size_t k = 0;
             size_t full_bytes = cnt >> 3;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
             init_tensor_sparse_tables();
             uint8_t *nz_buf = p0 + ((nz + 15u) & ~(size_t)15u);
             size_t zi = 0;
@@ -673,7 +675,7 @@ size_t paca_tensor_decompress_block(const uint8_t *src, size_t src_len,
                 uint8_t *dst8 = sub_out + (bi << 5);
                 memset(dst8, 0, 32);
                 while (m) {
-                    int bit = __builtin_ctz(m);
+                    int bit = paca_ctz32(m);
                     m &= (uint8_t)(m - 1u);
                     uint32_t v = ((uint32_t)p3[k] << 24) | ((uint32_t)p2[k] << 16) |
                                  ((uint32_t)p1[k] << 8)  | (uint32_t)p0[k];
@@ -725,7 +727,7 @@ size_t paca_tensor_decompress_block(const uint8_t *src, size_t src_len,
 
             size_t k = 0;
             size_t full_bytes = cnt >> 3;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
             init_tensor_sparse_tables();
             uint8_t *nz_buf = p0 + ((nz + 15u) & ~(size_t)15u);
             size_t zi = 0;
@@ -749,7 +751,7 @@ size_t paca_tensor_decompress_block(const uint8_t *src, size_t src_len,
                 uint8_t *dst8 = sub_out + (bi << 4);
                 memset(dst8, 0, 16);
                 while (m) {
-                    int bit = __builtin_ctz(m);
+                    int bit = paca_ctz32(m);
                     m &= (uint8_t)(m - 1u);
                     uint16_t v = (uint16_t)(((uint16_t)p1[k] << 8) | p0[k]);
                     paca_write_le16(dst8 + (bit << 1), rotr16_1(v));
@@ -786,7 +788,7 @@ size_t paca_tensor_decompress_block(const uint8_t *src, size_t src_len,
                 spos += c;
             }
 
-            static _Thread_local uint32_t raw_buf[PACA_TENSOR_SUB_SIZE / 4] __attribute__((aligned(16)));
+            static PACA_THREAD_LOCAL PACA_ALIGN(16) uint32_t raw_buf[PACA_TENSOR_SUB_SIZE / 4];
             if (S >= 64) {
                 size_t i = 0;
                 for (; i < S && i < cnt; i++) {
@@ -801,7 +803,7 @@ size_t paca_tensor_decompress_block(const uint8_t *src, size_t src_len,
                     uint32_t pu = raw_buf[i - S];
                     raw_buf[i] = ord_to_f32((uint32_t)(f32_to_ord(pu) + (uint32_t)zz_dec32(z)));
                 }
-#if defined(__aarch64__)
+#if PACA_USE_NEON
                 const uint32x4_t one      = vdupq_n_u32(1u);
                 const uint32x4_t sign_bit = vdupq_n_u32(0x80000000u);
                 const uint32x4_t all_ones = vdupq_n_u32(0xFFFFFFFFu);

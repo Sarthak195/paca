@@ -5,6 +5,7 @@ package paca
 #cgo CFLAGS: -I${SRCDIR}/../../codec
 #cgo darwin LDFLAGS: -L${SRCDIR}/../../codec -lpaca -Wl,-rpath,${SRCDIR}/../../codec
 #cgo linux LDFLAGS: -L${SRCDIR}/../../codec -lpaca -Wl,-rpath,${SRCDIR}/../../codec
+#cgo windows LDFLAGS: -L${SRCDIR}/../../build/Release -L${SRCDIR}/../../build -L${SRCDIR}/../../codec -lpaca
 #include <stdint.h>
 #include <stddef.h>
 #include "paca.h"

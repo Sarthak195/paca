@@ -5,6 +5,24 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifndef PACA_USE_ARM64_JIT
+#  if (defined(__aarch64__) || defined(_M_ARM64)) && !defined(PACA_PORTABLE_C) && !defined(_WIN32)
+#    define PACA_USE_ARM64_JIT 1
+#  else
+#    define PACA_USE_ARM64_JIT 0
+#  endif
+#endif
+
+#ifndef PACA_JIT_ALIGN
+#  if defined(_MSC_VER)
+#    define PACA_JIT_ALIGN(n) __declspec(align(n))
+#  elif defined(__GNUC__) || defined(__clang__)
+#    define PACA_JIT_ALIGN(n) __attribute__((aligned(n)))
+#  else
+#    define PACA_JIT_ALIGN(n) _Alignas(n)
+#  endif
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

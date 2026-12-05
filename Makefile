@@ -2,15 +2,18 @@
 PREFIX       ?= /usr/local
 DESTDIR      ?=
 PACA_VERSION := 3.0.0
-
-CC           ?= clang
-CXX          ?= clang++
-PYTHON       ?= python3
+PORTABLE     ?= 0
 
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
 
 ifeq ($(UNAME_S),Darwin)
+  ifeq ($(origin CC),default)
+    CC := clang
+  endif
+  ifeq ($(origin CXX),default)
+    CXX := clang++
+  endif
   SHLIB_EXT  := dylib
   SHLIB_FILE := codec/libpaca.dylib
   RPATH_FLAG := -Wl,-rpath,$(CURDIR)/codec
@@ -20,10 +23,22 @@ else
   RPATH_FLAG := -Wl,-rpath,$(CURDIR)/codec
 endif
 
-ifeq ($(filter arm64 aarch64,$(UNAME_M)),)
-  CPU_FLAGS ?= -march=native
+PYTHON ?= python3
+
+ifneq ($(PORTABLE),0)
+  ifneq ($(filter x86_64 amd64 AMD64,$(UNAME_M)),)
+    CPU_FLAGS ?= -msse4.2
+  else
+    CPU_FLAGS ?=
+  endif
 else
-  CPU_FLAGS ?= -mcpu=native
+  ifneq ($(filter arm64 aarch64 ARM64 AARCH64,$(UNAME_M)),)
+    CPU_FLAGS ?= -mcpu=native
+  else ifneq ($(filter x86_64 amd64 AMD64,$(UNAME_M)),)
+    CPU_FLAGS ?= -march=native
+  else
+    CPU_FLAGS ?=
+  endif
 endif
 
 .PHONY: all compiler codec test test-c test-cpp test-python test-rust test-go \
@@ -36,19 +51,24 @@ compiler:
 
 ifeq ($(UNAME_S),Darwin)
 codec: compiler
-	$(MAKE) -C codec all
+	$(MAKE) -C codec all CC="$(CC)" CPU_FLAGS="$(CPU_FLAGS)"
 else
 CODEC_CORE_SRCS := $(filter-out codec/paca_cli.c,$(wildcard codec/*.c))
 CODEC_CORE_OBJS := $(CODEC_CORE_SRCS:.c=.o)
-CODEC_CFLAGS    := -O3 $(CPU_FLAGS) -std=c11 -Wall -Wextra -Wshadow -fPIC -Icompiler -Icodec
+CODEC_HDRS      := $(wildcard codec/*.h) $(wildcard compiler/*.h)
+CODEC_CFLAGS    := -O3 $(CPU_FLAGS) -std=gnu11 -Wall -Wextra -Wshadow -fPIC -Icompiler -Icodec
+CODEC_LDFLAGS   := compiler/libpaca_jit.a -lm -pthread
 
-codec: compiler
-	@for src in $(CODEC_CORE_SRCS) codec/paca_cli.c; do \
-		obj="$${src%.c}.o"; \
-		$(CC) $(CODEC_CFLAGS) -c "$$src" -o "$$obj"; \
-	done
-	$(CC) -shared -Wl,-soname,libpaca.so $(CODEC_CORE_OBJS) compiler/libpaca_jit.a -lm -o $(SHLIB_FILE)
-	$(CC) $(CODEC_CORE_OBJS) codec/paca_cli.o compiler/libpaca_jit.a -lm -o codec/paca
+codec/%.o: codec/%.c $(CODEC_HDRS)
+	$(CC) $(CODEC_CFLAGS) -c $< -o $@
+
+$(SHLIB_FILE): $(CODEC_CORE_OBJS) | compiler
+	$(CC) -shared -Wl,-soname,libpaca.so $(CODEC_CORE_OBJS) $(CODEC_LDFLAGS) -o $@
+
+codec/paca: $(CODEC_CORE_OBJS) codec/paca_cli.o | compiler
+	$(CC) $(CODEC_CORE_OBJS) codec/paca_cli.o $(CODEC_LDFLAGS) -o $@
+
+codec: compiler $(SHLIB_FILE) codec/paca
 endif
 
 test: test-c test-cpp test-python test-rust test-go
@@ -126,13 +146,14 @@ uninstall:
 clean:
 	$(MAKE) -C compiler clean
 	$(MAKE) -C codec clean
-	rm -f codec/libpaca.so
+	rm -f codec/*.o codec/libpaca.so codec/libpaca.dylib codec/paca
 	rm -f bindings/cpp/test_cpp
-	rm -rf bindings/rust/target build
+	rm -rf bindings/rust/target build build-cmake
 
 help:
-	@echo "PACA Build Targets:"
+	@echo "PACA Build Targets ($(UNAME_S)/$(UNAME_M), CC=$(CC), CPU_FLAGS='$(CPU_FLAGS)'):"
 	@echo "  make all             Build libpaca_jit.a, libpaca.$(SHLIB_EXT), and paca CLI"
+	@echo "  make PORTABLE=1 all  Build portable binaries without host-native CPU tuning"
 	@echo "  make test            Run C, C++, Python, Rust, and Go binding tests"
 	@echo "  make verify          Run full verification oracle + all binding suites"
 	@echo "  make bench           Run reproducible local train/holdout benchmarks"

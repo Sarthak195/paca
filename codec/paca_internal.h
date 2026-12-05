@@ -8,9 +8,127 @@
 #include <stdint.h>
 #include <string.h>
 
-#if defined(__aarch64__) && defined(__ARM_FEATURE_CRC32)
-#include <arm_acle.h>
+/* ============================================================================
+ * Cross-OS & Cross-Architecture Feature Detection and Compiler Portability
+ * ============================================================================ */
+
+#ifndef PACA_USE_NEON
+#  if (defined(__aarch64__) || defined(_M_ARM64)) && !defined(PACA_PORTABLE_C)
+#    define PACA_USE_NEON 1
+#  else
+#    define PACA_USE_NEON 0
+#  endif
 #endif
+
+#if (defined(__aarch64__) || defined(_M_ARM64)) && defined(__ARM_FEATURE_CRC32) && !defined(PACA_PORTABLE_C)
+#  include <arm_acle.h>
+#  define PACA_USE_ARM64_CRC32 1
+#else
+#  define PACA_USE_ARM64_CRC32 0
+#endif
+
+#if (defined(__x86_64__) || defined(_M_X64)) && defined(__SSE4_2__) && !defined(PACA_PORTABLE_C)
+#  include <nmmintrin.h>
+#  define PACA_USE_SSE42_CRC32 1
+#else
+#  define PACA_USE_SSE42_CRC32 0
+#endif
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#  include <intrin.h>
+#  define PACA_INLINE         static __forceinline
+#  define PACA_NOINLINE       __declspec(noinline)
+#  define PACA_THREAD_LOCAL   __declspec(thread)
+#  define PACA_ALIGN(n)       __declspec(align(n))
+#  ifndef __builtin_expect
+#    define __builtin_expect(expr, val) (expr)
+#  endif
+#else
+#  define PACA_INLINE         static inline __attribute__((always_inline))
+#  define PACA_NOINLINE       __attribute__((noinline))
+#  define PACA_THREAD_LOCAL   _Thread_local
+#  define PACA_ALIGN(n)       __attribute__((aligned(n)))
+#endif
+
+static inline int paca_ctz32(uint32_t x) {
+#if defined(_MSC_VER) && !defined(__clang__)
+    unsigned long idx = 0;
+    return _BitScanForward(&idx, x) ? (int)idx : 32;
+#else
+    return __builtin_ctz(x);
+#endif
+}
+
+static inline int paca_ctz64(uint64_t x) {
+#if defined(_MSC_VER) && !defined(__clang__)
+#  if defined(_M_X64) || defined(_M_ARM64)
+    unsigned long idx = 0;
+    return _BitScanForward64(&idx, x) ? (int)idx : 64;
+#  else
+    uint32_t lo = (uint32_t)x;
+    return lo ? paca_ctz32(lo) : (32 + paca_ctz32((uint32_t)(x >> 32)));
+#  endif
+#else
+    return __builtin_ctzll(x);
+#endif
+}
+
+static inline int paca_clz32(uint32_t x) {
+#if defined(_MSC_VER) && !defined(__clang__)
+    unsigned long idx = 0;
+    return _BitScanReverse(&idx, x) ? (int)(31u - idx) : 32;
+#else
+    return __builtin_clz(x);
+#endif
+}
+
+static inline int paca_clz64(uint64_t x) {
+#if defined(_MSC_VER) && !defined(__clang__)
+#  if defined(_M_X64) || defined(_M_ARM64)
+    unsigned long idx = 0;
+    return _BitScanReverse64(&idx, x) ? (int)(63u - idx) : 64;
+#  else
+    uint32_t hi = (uint32_t)(x >> 32);
+    return hi ? paca_clz32(hi) : (32 + paca_clz32((uint32_t)x));
+#  endif
+#else
+    return __builtin_clzll(x);
+#endif
+}
+
+static inline uint32_t paca_popcnt32(uint32_t x) {
+#if defined(_MSC_VER) && !defined(__clang__)
+    x = x - ((x >> 1) & 0x55555555u);
+    x = (x & 0x33333333u) + ((x >> 2) & 0x33333333u);
+    return (((x + (x >> 4)) & 0x0F0F0F0Fu) * 0x01010101u) >> 24;
+#else
+    return (uint32_t)__builtin_popcount(x);
+#endif
+}
+
+static inline uint32_t paca_popcnt64(uint64_t x) {
+#if defined(_MSC_VER) && !defined(__clang__)
+    return paca_popcnt32((uint32_t)x) + paca_popcnt32((uint32_t)(x >> 32));
+#else
+    return (uint32_t)__builtin_popcountll(x);
+#endif
+}
+
+static inline void paca_prefetch(const void *ptr) {
+#if defined(_MSC_VER) && !defined(__clang__)
+#  if defined(_M_IX86) || defined(_M_X64)
+    _mm_prefetch((const char *)ptr, _MM_HINT_T1);
+#  elif defined(_M_ARM64)
+    __prefetch(ptr);
+#  else
+    (void)ptr;
+#  endif
+#elif defined(__GNUC__) || defined(__clang__)
+    __builtin_prefetch(ptr, 0, 1);
+#else
+    (void)ptr;
+#endif
+}
 
 /* ============================================================================
  * PACA v2 Frame & Block Constants
@@ -163,7 +281,7 @@ static inline void paca_write_le64(uint8_t *p, uint64_t v) {
 }
 
 static inline int paca_ilog2_u32(uint32_t x) {
-    return x ? (31 - __builtin_clz(x)) : 0;
+    return x ? (31 - paca_clz32(x)) : 0;
 }
 
 static inline size_t paca_uvarint_write(uint8_t *dst, size_t cap, uint64_t v) {
@@ -195,11 +313,13 @@ static inline size_t paca_uvarint_read(const uint8_t *src, size_t len, uint64_t 
 }
 
 /* ============================================================================
- * Hardware-Accelerated Parallel CRC32C (ARMv8 __crc32cd + GF(2) combine)
+ * 3-Tier Bit-Exact CRC32C (ARMv8 HW / x86-64 SSE4.2 HW / Portable Slicing-by-8)
  * ============================================================================ */
 
-static inline uint32_t paca_crc32c_serial(uint32_t crc, const uint8_t *data, size_t len) {
-#if defined(__aarch64__) && defined(__ARM_FEATURE_CRC32)
+uint32_t paca_crc32c_sw_sb8(uint32_t crc, const uint8_t *data, size_t len);
+
+static inline uint32_t paca_crc32c_hw(uint32_t crc, const uint8_t *data, size_t len) {
+#if PACA_USE_ARM64_CRC32
     size_t i = 0;
     while (i + 8 <= len) {
         uint64_t v;
@@ -211,17 +331,32 @@ static inline uint32_t paca_crc32c_serial(uint32_t crc, const uint8_t *data, siz
         crc = __crc32cb(crc, data[i]);
         i++;
     }
-#else
-    for (size_t i = 0; i < len; i++) {
-        crc ^= data[i];
-        for (int b = 0; b < 8; b++) {
-            crc = (crc >> 1) ^ (0x82F63B78u & (uint32_t)-(int32_t)(crc & 1u));
-        }
-    }
-#endif
     return crc;
+#elif PACA_USE_SSE42_CRC32
+    size_t i = 0;
+    uint64_t c64 = (uint64_t)crc;
+    while (i + 8 <= len) {
+        uint64_t v;
+        memcpy(&v, data + i, 8);
+        c64 = _mm_crc32_u64(c64, v);
+        i += 8;
+    }
+    crc = (uint32_t)c64;
+    while (i < len) {
+        crc = _mm_crc32_u8(crc, data[i]);
+        i++;
+    }
+    return crc;
+#else
+    return paca_crc32c_sw_sb8(crc, data, len);
+#endif
 }
 
+static inline uint32_t paca_crc32c_serial(uint32_t crc, const uint8_t *data, size_t len) {
+    return paca_crc32c_hw(crc, data, len);
+}
+
+uint32_t paca_crc32c_parallel(const uint8_t *data, size_t len);
 uint32_t paca_crc32c(const uint8_t *data, size_t len);
 
 /* ============================================================================
@@ -480,7 +615,7 @@ typedef struct {
     int      table_log;
     uint32_t max_sym;
     uint16_t freqs[256];
-    uint32_t dec_lut[1024] __attribute__((aligned(64)));
+    PACA_ALIGN(64) uint32_t dec_lut[1024];
 } paca_tans_o0_cache_t;
 
 typedef struct {
@@ -489,7 +624,7 @@ typedef struct {
     uint32_t num_clusters;
     uint8_t  ctx_lut[256];
     uint16_t freqs[PACA_TANS_MAX_CLUSTERS][256];
-    uint32_t dec_lut[PACA_TANS_MAX_CLUSTERS * 512u] __attribute__((aligned(64)));
+    PACA_ALIGN(64) uint32_t dec_lut[PACA_TANS_MAX_CLUSTERS * 512u];
 } paca_tans_o1_cache_t;
 
 typedef struct {
@@ -499,7 +634,7 @@ typedef struct {
     uint8_t  p2_cls[256];
     uint8_t  ctx_lut[1024];
     uint16_t freqs[PACA_TANS_MAX_CLUSTERS][256];
-    uint32_t dec_lut[PACA_TANS_MAX_CLUSTERS * 512u] __attribute__((aligned(64)));
+    PACA_ALIGN(64) uint32_t dec_lut[PACA_TANS_MAX_CLUSTERS * 512u];
 } paca_tans_o15_cache_t;
 
 typedef struct {
@@ -514,8 +649,8 @@ typedef struct {
     uint16_t plut_lb[256u * 8u]; /* [(lb << 3) | bk] -> plut[(bk<<8)|lb] << 9 (decode fast LUT) */
     uint16_t freqs_bk[16][8];
     uint16_t freqs_lo[48][256];
-    uint32_t dec_lut_bk[16u * 512u] __attribute__((aligned(64)));
-    uint32_t dec_lut_lo[48u * 512u] __attribute__((aligned(64)));
+    PACA_ALIGN(64) uint32_t dec_lut_bk[16u * 512u];
+    PACA_ALIGN(64) uint32_t dec_lut_lo[48u * 512u];
 } paca_tans_gram_cache_t;
 
 typedef struct {
@@ -682,8 +817,8 @@ typedef struct {
     uint16_t n_rules;                       /* 0..1792 (n_tok = 256 + n_rules <= 2048) */
     uint16_t rule_a[PACA_GRAM_MAX_RULES];   /* 0..2047 */
     uint16_t rule_b[PACA_GRAM_MAX_RULES];   /* 0..2047 */
-    uint8_t  exp_bytes[PACA_GRAM_MAX_TOK][16] __attribute__((aligned(64)));
-    uint8_t  exp_len[PACA_GRAM_MAX_TOK]       __attribute__((aligned(64)));
+    PACA_ALIGN(64) uint8_t exp_bytes[PACA_GRAM_MAX_TOK][16];
+    PACA_ALIGN(64) uint8_t exp_len[PACA_GRAM_MAX_TOK];
 } paca_gram512_table_t;
 
 typedef struct paca_gram512_trie paca_gram512_trie_t;

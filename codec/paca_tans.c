@@ -3,12 +3,8 @@
 #include <math.h>
 #include <stdlib.h>
 
-#if defined(__APPLE__) && defined(__aarch64__)
 #include "jit_compiler.h"
-#define PACA_HAVE_JIT 1
-#else
-#define PACA_HAVE_JIT 0
-#endif
+#define PACA_HAVE_JIT PACA_USE_ARM64_JIT
 
 /* ============================================================================
  * Thread-Local Fallback LUTs, Reusable Encoder Scratch & Persistent Micro-JIT
@@ -21,8 +17,8 @@
  * Dynamic `lut` pointer passed in x5 (O0) / x6 (O1) -> ZERO memcpy on table reuse!
  * ============================================================================ */
 
-static _Thread_local uint32_t g_tans_lut_o0[1024]                          __attribute__((aligned(64)));
-static _Thread_local uint32_t g_tans_lut_o1[PACA_TANS_MAX_CLUSTERS * 512u] __attribute__((aligned(64)));
+static PACA_THREAD_LOCAL PACA_ALIGN(64) uint32_t g_tans_lut_o0[1024];
+static PACA_THREAD_LOCAL PACA_ALIGN(64) uint32_t g_tans_lut_o1[PACA_TANS_MAX_CLUSTERS * 512u];
 
 typedef struct {
     uint16_t *bvals;
@@ -32,7 +28,7 @@ typedef struct {
     size_t    payload_cap;
 } tans_enc_scratch_t;
 
-static _Thread_local tans_enc_scratch_t g_enc_scr;
+static PACA_THREAD_LOCAL tans_enc_scratch_t g_enc_scr;
 
 static bool ensure_enc_scratch(size_t need_lane, size_t need_pay) {
     if (need_lane > g_enc_scr.lane_cap) {
@@ -272,7 +268,7 @@ typedef struct {
     paca_col_inv_fn_t      col16_fn;
 } paca_jit_rt_t;
 
-static _Thread_local paca_jit_rt_t g_jit_rt;
+static PACA_THREAD_LOCAL paca_jit_rt_t g_jit_rt;
 
 static void ensure_jit_rt(void) {
     if (__builtin_expect(g_jit_rt.inited, 1)) return;
@@ -526,7 +522,7 @@ static bool read_and_build_dec_lut(paca_bitreader_t *br, uint32_t max_sym,
         }
         if (br->overread) return false;
         while (m) {
-            int bit = __builtin_ctz(m);
+            int bit = paca_ctz32(m);
             m &= m - 1u;
             uint32_t sym = (g << 5) + (uint32_t)bit;
             if (sym < max_sym && nz < 256) active_syms[nz++] = (uint8_t)sym;
@@ -575,7 +571,7 @@ static bool read_and_build_dec_lut(paca_bitreader_t *br, uint32_t max_sym,
         for (uint32_t x = 0; x < M; x++) {
             uint8_t s = slot_sym[x];
             uint32_t v = occ[s]++;
-            uint32_t nb = (uint32_t)(__builtin_clz(v) - clz_bias);
+            uint32_t nb = (uint32_t)(paca_clz32(v) - clz_bias);
             uint32_t base = (v << nb) - M;
             dec_lut[x] = (base << 16) | (nb << 8) | (uint32_t)s;
         }
@@ -583,7 +579,7 @@ static bool read_and_build_dec_lut(paca_bitreader_t *br, uint32_t max_sym,
         for (uint32_t x = 0; x < M; x++) {
             uint8_t s = slot_sym[x];
             uint32_t v = occ[s]++;
-            uint32_t nb = (uint32_t)(__builtin_clz(v) - clz_bias);
+            uint32_t nb = (uint32_t)(paca_clz32(v) - clz_bias);
             uint32_t base = (v << nb) - M;
             uint32_t ncl = (uint32_t)cmap[s];
             dec_lut[x] = (((ncl << table_log) | base) << 16) | (nb << 8) | (uint32_t)s;
@@ -598,8 +594,8 @@ static bool read_and_build_dec_lut(paca_bitreader_t *br, uint32_t max_sym,
 
 typedef paca_tans_enc_tbl_t tans_enc_tbl_t;
 
-static _Thread_local tans_enc_tbl_t g_enc_tbls[PACA_TANS_MAX_CLUSTERS];
-static _Thread_local tans_enc_tbl_t g_enc_tbl_o0;
+static PACA_THREAD_LOCAL tans_enc_tbl_t g_enc_tbls[PACA_TANS_MAX_CLUSTERS];
+static PACA_THREAD_LOCAL tans_enc_tbl_t g_enc_tbl_o0;
 
 static float g_log2_tbl[1025];
 static bool  g_log2_ready = false;
@@ -630,7 +626,7 @@ static void tans_build_enc_table(const uint16_t *freqs, uint32_t max_sym,
         et->sym_base[s] = (int16_t)((int32_t)off - (int32_t)f);
         occ[s] = (uint16_t)f;
         if (f > 0) {
-            uint8_t mnb = (uint8_t)(__builtin_clz(f) - clz_bias);
+            uint8_t mnb = (uint8_t)(paca_clz32(f) - clz_bias);
             et->max_nb[s] = mnb;
             et->split_st[s] = (uint16_t)((f << mnb) - M);
             for (uint32_t k = 0; k < f; k++) {
@@ -1458,7 +1454,7 @@ size_t paca_tans_decode_o1_cached(const uint8_t *src, size_t src_len,
     uint32_t num_clusters;
     int table_log;
     uint32_t *lut = cache ? cache->dec_lut : g_tans_lut_o1;
-    uint8_t ctx_lut_local[256] __attribute__((aligned(64)));
+    PACA_ALIGN(64) uint8_t ctx_lut_local[256];
     uint8_t *ctx_lut = cache ? cache->ctx_lut : ctx_lut_local;
 
     if (hdr == 0x7Fu) {
@@ -1868,7 +1864,7 @@ size_t paca_tans_encode_o15_cached(const uint8_t *in, size_t len,
     return pos;
 }
 
-__attribute__((noinline))
+PACA_NOINLINE
 static void tans8_o15_fast_loop(const uint32_t * restrict lut,
                                 const uint8_t * restrict p2_cls,
                                 const uint8_t * restrict ctx_lut,
@@ -1940,8 +1936,8 @@ size_t paca_tans_decode_o15_cached(const uint8_t *src, size_t src_len,
 
     uint32_t num_clusters;
     uint32_t *lut = cache ? cache->dec_lut : g_tans_lut_o1;
-    uint8_t p2_local[256] __attribute__((aligned(64)));
-    uint8_t cl_local[1024] __attribute__((aligned(64)));
+    PACA_ALIGN(64) uint8_t p2_local[256];
+    PACA_ALIGN(64) uint8_t cl_local[1024];
     uint8_t *p2_cls  = cache ? cache->p2_cls  : p2_local;
     uint8_t *ctx_lut = cache ? cache->ctx_lut : cl_local;
 
@@ -2367,7 +2363,7 @@ size_t paca_tans_encode_ext_ctx(const uint8_t *in, const uint8_t *ctx_arr, size_
     return pos;
 }
 
-__attribute__((noinline))
+PACA_NOINLINE
 static void tans8_ext_ctx_fast_loop(const uint32_t * restrict lut,
                                     const uint8_t * restrict ctx_lut,
                                     const uint8_t * restrict ctx_arr,
@@ -2425,7 +2421,7 @@ size_t paca_tans_decode_ext_ctx(const uint8_t *src, size_t src_len,
     bool lut_use_tans = (hdr & 0x40u) != 0u;
     if (num_clusters < 2u || num_clusters > 32u) return PACA_ERROR;
 
-    uint8_t ctx_lut[256] __attribute__((aligned(64)));
+    PACA_ALIGN(64) uint8_t ctx_lut[256];
     if (lut_use_tans) {
         size_t c = paca_tans_decode_o0(src + pos, src_len - pos, num_clusters, ctx_lut, 256);
         if (c == PACA_ERROR) return PACA_ERROR;
@@ -2685,11 +2681,11 @@ size_t paca_tans_encode_gram_psym(const uint16_t *in, const uint8_t *ctx_lb,
 
     uint32_t kb = 0, kp = 0;
     uint32_t k_per_bk[8] = {0};
-    static _Thread_local uint8_t  loc_blut[256];
-    static _Thread_local uint8_t  loc_plut[8u * 256u];
-    static _Thread_local uint8_t  loc_prel[8u * 256u];
-    static _Thread_local uint16_t loc_fbk[16][8];
-    static _Thread_local uint16_t loc_flo[48][256];
+    static PACA_THREAD_LOCAL uint8_t  loc_blut[256];
+    static PACA_THREAD_LOCAL uint8_t  loc_plut[8u * 256u];
+    static PACA_THREAD_LOCAL uint8_t  loc_prel[8u * 256u];
+    static PACA_THREAD_LOCAL uint16_t loc_fbk[16][8];
+    static PACA_THREAD_LOCAL uint16_t loc_flo[48][256];
 
     const uint8_t *use_blut = reuse ? cache->blut : loc_blut;
     const uint8_t *use_plut = reuse ? cache->plut : loc_plut;
@@ -2783,8 +2779,8 @@ size_t paca_tans_encode_gram_psym(const uint16_t *in, const uint8_t *ctx_lb,
         free(pcnt);
     }
 
-    static _Thread_local tans_enc_tbl_t et_bk[16];
-    static _Thread_local tans_enc_tbl_t et_lo[48];
+    static PACA_THREAD_LOCAL tans_enc_tbl_t et_bk[16];
+    static PACA_THREAD_LOCAL tans_enc_tbl_t et_lo[48];
     for (uint32_t k = 0; k < kb; k++) tans_build_enc_table(loc_fbk[k], n_banks, 9, &et_bk[k]);
     for (uint32_t k = 0; k < kp; k++) tans_build_enc_table(loc_flo[k], 256u, 9, &et_lo[k]);
 

@@ -4,7 +4,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
 #include <arm_neon.h>
 #endif
 
@@ -71,7 +71,7 @@ static inline void lz_copy_o15_meta(paca_tans_o15_cache_t *d, const paca_tans_o1
     }
 }
 
-static _Thread_local lz_enc_scr_t g_enc;
+static PACA_THREAD_LOCAL lz_enc_scr_t g_enc;
 
 static bool ensure_lz_enc_scr(size_t len) {
     if (len <= g_enc.cap_len) return true;
@@ -140,8 +140,8 @@ static bool ensure_lz_enc_scr(size_t len) {
     return true;
 }
 
-static _Thread_local uint8_t *g_dec_scratch = NULL;
-static _Thread_local size_t   g_dec_scratch_cap = 0;
+static PACA_THREAD_LOCAL uint8_t *g_dec_scratch = NULL;
+static PACA_THREAD_LOCAL size_t   g_dec_scratch_cap = 0;
 
 static uint8_t *get_dec_scratch(size_t need) {
     if (need > g_dec_scratch_cap) {
@@ -689,7 +689,7 @@ size_t paca_lz_compress_block_v2(paca_mf_ctx_t *mf,
 }
 
 /* Backwards-compatible wrapper used by paca_columnar.c */
-static _Thread_local paca_mf_ctx_t *g_col_mf = NULL;
+static PACA_THREAD_LOCAL paca_mf_ctx_t *g_col_mf = NULL;
 size_t paca_lz_compress_block(const uint8_t *win_base, size_t hist_len, size_t len,
                               int level, uint8_t transform_id, bool allow_min2,
                               const uint8_t *trans_hdr, size_t trans_hdr_len,
@@ -709,8 +709,8 @@ size_t paca_lz_compress_block(const uint8_t *win_base, size_t hist_len, size_t l
  * Byte-Stream LZ Decoder (Branchless DCache-10 + 2b-Mant + 4-Ahead Prefetch!)
  * ============================================================================ */
 
-#if defined(__aarch64__)
-static const uint8_t kRepeatTbl[17][16] __attribute__((aligned(64))) = {
+#if PACA_USE_NEON
+static PACA_ALIGN(64) const uint8_t kRepeatTbl[17][16] = {
     {0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0},
     {0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0},
     {0,1,0,1, 0,1,0,1, 0,1,0,1, 0,1,0,1},
@@ -729,28 +729,24 @@ static const uint8_t kRepeatTbl[17][16] __attribute__((aligned(64))) = {
     {0,1,2,3, 4,5,6,7, 8,9,10,11,12,13,14,0},
     {0,1,2,3, 4,5,6,7, 8,9,10,11,12,13,14,15}
 };
-static const uint8_t kRepeatStep[16] __attribute__((aligned(16))) = {
+static PACA_ALIGN(16) const uint8_t kRepeatStep[16] = {
     16, 16, 16, 15, 16, 15, 12, 14, 16, 9, 10, 11, 12, 13, 14, 15
 };
-static const uint8_t kAlign4Perm[4][16] __attribute__((aligned(64))) = {
+static PACA_ALIGN(64) const uint8_t kAlign4Perm[4][16] = {
     { 0, 1, 2, 3,  4, 5, 6, 7,  8, 9,10,11, 12,13,14,15 },
     { 1, 2, 3, 0,  5, 6, 7, 4,  9,10,11, 8, 13,14,15,12 },
     { 2, 3, 0, 1,  6, 7, 4, 5, 10,11, 8, 9, 14,15,12,13 },
     { 3, 0, 1, 2,  7, 4, 5, 6, 11, 8, 9,10, 15,12,13,14 }
 };
-#endif
 
 static inline void wildcopy16(uint8_t *dst, const uint8_t *src, size_t len) {
     size_t i = 0;
-#if defined(__aarch64__)
     do {
         vst1q_u8(dst + i, vld1q_u8(src + i));
         i += 16;
     } while (i < len);
-#else
-    memcpy(dst, src, len);
-#endif
 }
+#endif
 
 static inline bool copy_align4_lits(uint8_t *out, size_t *io_pos, uint32_t ll,
                                     uint8_t *lane_ptr[4], uint8_t * const lane_end[4]) {
@@ -761,7 +757,7 @@ static inline bool copy_align4_lits(uint8_t *out, size_t *io_pos, uint32_t ll,
         out[pos++] = *lane_ptr[a]++;
         ll--;
     }
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     if (ll >= 64u) {
         uint32_t chunks = ll >> 6;
         uint32_t need16 = chunks << 4;
@@ -828,10 +824,10 @@ typedef struct {
 } lz_seq_dec_state_t;
 
 /* Packed L1D lookup tables for 2-bit mantissa slots (0..109, up to 64 MiB) & lengths (0..53) */
-static uint32_t g_len_tbl[256]      __attribute__((aligned(64)));
-static uint8_t  g_ml_cat[256]       __attribute__((aligned(64)));
-static uint64_t g_off_tbl_txt[256]  __attribute__((aligned(64))); /* (base_d << 5) | rb */
-static uint64_t g_off_tbl_pb2[256]  __attribute__((aligned(64))); /* (base_d << 7) | (ua << 5) | rb */
+static PACA_ALIGN(64) uint32_t g_len_tbl[256];
+static PACA_ALIGN(64) uint8_t  g_ml_cat[256];
+static PACA_ALIGN(64) uint64_t g_off_tbl_txt[256]; /* (base_d << 5) | rb */
+static PACA_ALIGN(64) uint64_t g_off_tbl_pb2[256]; /* (base_d << 7) | (ua << 5) | rb */
 static bool     g_lz_tbl_init = false;
 
 static void init_lz_dec_tables(void) {
@@ -862,7 +858,7 @@ static void init_lz_dec_tables(void) {
 }
 
 /* Fast Path Stage A: Non-PB2 3-Subpass OOO-Decoupled Tile Decoder (ZERO align streams!) */
-__attribute__((noinline))
+PACA_NOINLINE
 static bool decode_seq_tile_txt(lz_seq_dec_state_t *st, lz_dec_seq_t *tile, uint32_t cnt) {
     const uint8_t *ll_p = st->ll_p[0];
     uint8_t mbin_t[256];
@@ -978,7 +974,7 @@ static bool decode_seq_tile_txt(lz_seq_dec_state_t *st, lz_dec_seq_t *tile, uint
 }
 
 /* PB2 Path Stage A: 3-Subpass OOO Fast Path (!pb2_ll4 && !pb2_ml8) + Full PB2 Path */
-__attribute__((noinline))
+PACA_NOINLINE
 static bool decode_seq_tile_pb2(lz_seq_dec_state_t * restrict st,
                                 lz_dec_seq_t * restrict tile, uint32_t cnt,
                                 bool pb2_ll4, bool pb2_ml8) {
@@ -1189,13 +1185,15 @@ static bool decode_seq_tile_pb2(lz_seq_dec_state_t * restrict st,
 }
 
 /* Stage B1: Ultra-Fast NEON Executor with 4-Ahead Software Prefetch (Hides 16 MiB L2/DRAM Misses!) */
-__attribute__((noinline))
+PACA_NOINLINE
 static bool exec_seq_tile_flat(const lz_dec_seq_t *tile, uint32_t cnt,
                                const uint8_t **io_lit_p, const uint8_t *lit_e, uint8_t *out,
                                size_t *io_pos, size_t hist_avail, size_t raw_len) {
     const uint8_t *lit_p = *io_lit_p;
     size_t pos = *io_pos;
+#if PACA_USE_NEON
     const size_t fast_lim = (raw_len > 32u) ? (raw_len - 32u) : 0;
+#endif
 
     for (uint32_t i = 0; i < cnt; i++) {
         /* Branchless software prefetch 8 sequences ahead (ZERO mispredicting branch!) */
@@ -1204,7 +1202,7 @@ static bool exec_seq_tile_flat(const lz_dec_seq_t *tile, uint32_t cnt,
             uint32_t pf_p = tile[i + 8u].match_pos;
             ptrdiff_t pf_off = (pf_d <= hist_avail + pf_p && pf_p <= raw_len)
                              ? ((ptrdiff_t)pf_p - (ptrdiff_t)pf_d) : 0;
-            __builtin_prefetch(out + pf_off, 0, 1);
+            paca_prefetch(out + pf_off);
         }
 
         uint32_t ll   = tile[i].ll;
@@ -1213,7 +1211,7 @@ static bool exec_seq_tile_flat(const lz_dec_seq_t *tile, uint32_t cnt,
 
         if (__builtin_expect((size_t)ll + (size_t)ml > raw_len - pos || (size_t)(lit_e - lit_p) < ll, 0)) return false;
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(pos + ll <= fast_lim, 1)) {
             vst1q_u8(out + pos, vld1q_u8(lit_p));
             if (__builtin_expect(ll > 16u, 0)) {
@@ -1231,7 +1229,7 @@ static bool exec_seq_tile_flat(const lz_dec_seq_t *tile, uint32_t cnt,
         if (__builtin_expect(dist == 0u || dist > hist_avail + pos, 0)) return false;
         uint8_t *dst_m = out + pos;
         const uint8_t *src_m = dst_m - dist;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(pos + ml <= fast_lim, 1)) {
             /* Branchless NEON TBL for ALL ml <= 16 (~92% of matches): ZERO dist < 16 mispredict! */
             uint32_t tidx = (dist < 16u) ? dist : 16u;
@@ -1265,7 +1263,7 @@ static bool exec_seq_tile_flat(const lz_dec_seq_t *tile, uint32_t cnt,
 }
 
 /* Stage B2: Flat Literals + Post-Match Sub-Literal Delta (1-lane or 4-lane pb2) */
-__attribute__((noinline))
+PACA_NOINLINE
 static bool exec_seq_tile_post(const lz_dec_seq_t *tile, uint32_t cnt, bool pb2_dlt4,
                                const uint8_t **io_lit_p, const uint8_t *lit_e,
                                const uint8_t *post_p[4], const uint8_t * const post_e[4],
@@ -1274,7 +1272,9 @@ static bool exec_seq_tile_post(const lz_dec_seq_t *tile, uint32_t cnt, bool pb2_
     const uint8_t *lit_p = *io_lit_p;
     size_t pos = *io_pos;
     uint32_t prev_dist = *io_prev_dist;
+#if PACA_USE_NEON
     const size_t fast_lim = (raw_len > 32u) ? (raw_len - 32u) : 0;
+#endif
 
     for (uint32_t i = 0; i < cnt; i++) {
         uint32_t ll   = tile[i].ll;
@@ -1292,7 +1292,7 @@ static bool exec_seq_tile_post(const lz_dec_seq_t *tile, uint32_t cnt, bool pb2_
         }
 
         if (__builtin_expect((size_t)(lit_e - lit_p) < ll, 0)) return false;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(pos + ll <= fast_lim, 1)) {
             vst1q_u8(out + pos, vld1q_u8(lit_p));
             if (__builtin_expect(ll > 16u, 0)) wildcopy16(out + pos + 16, lit_p + 16, ll - 16u);
@@ -1308,7 +1308,7 @@ static bool exec_seq_tile_post(const lz_dec_seq_t *tile, uint32_t cnt, bool pb2_
         if (__builtin_expect(dist == 0u || dist > hist_avail + pos, 0)) return false;
         uint8_t *dst_m = out + pos;
         const uint8_t *src_m = dst_m - dist;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(pos + ml <= fast_lim, 1)) {
             uint32_t tidx = (dist < 16u) ? dist : 16u;
             uint8x16_t pat = vqtbl1q_u8(vld1q_u8(src_m), vld1q_u8(kRepeatTbl[tidx]));
@@ -1340,7 +1340,7 @@ static bool exec_seq_tile_post(const lz_dec_seq_t *tile, uint32_t cnt, bool pb2_
 }
 
 /* Stage B3: Branchless NEON ALIGN4 Executor (supports 1-lane or 4-lane post_dlt!) */
-__attribute__((noinline))
+PACA_NOINLINE
 static bool exec_seq_tile_a4(const lz_dec_seq_t *tile, uint32_t cnt,
                              bool use_post, bool pb2_dlt4,
                              const uint8_t *post_p[4], const uint8_t * const post_e[4],
@@ -1350,7 +1350,9 @@ static bool exec_seq_tile_a4(const lz_dec_seq_t *tile, uint32_t cnt,
     uint8_t *lp0 = lane_ptr[0], *lp1 = lane_ptr[1], *lp2 = lane_ptr[2], *lp3 = lane_ptr[3];
     size_t pos = *io_pos;
     uint32_t prev_dist = *io_prev_dist;
+#if PACA_USE_NEON
     const size_t fast_lim = (raw_len > 32u) ? (raw_len - 32u) : 0;
+#endif
 
     for (uint32_t i = 0; i < cnt; i++) {
         uint32_t ll   = tile[i].ll;
@@ -1367,7 +1369,7 @@ static bool exec_seq_tile_a4(const lz_dec_seq_t *tile, uint32_t cnt,
             ll--;
         }
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(ll <= 16u && pos <= fast_lim, 1)) {
             uint32_t w0, w1, w2, w3;
             memcpy(&w0, lp0, 4); memcpy(&w1, lp1, 4);
@@ -1400,7 +1402,7 @@ static bool exec_seq_tile_a4(const lz_dec_seq_t *tile, uint32_t cnt,
         if (__builtin_expect(dist == 0u || dist > hist_avail + pos, 0)) return false;
         uint8_t *dst_m = out + pos;
         const uint8_t *src_m = dst_m - dist;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(pos + ml <= fast_lim, 1)) {
             uint32_t tidx = (dist < 16u) ? dist : 16u;
             uint8x16_t pat = vqtbl1q_u8(vld1q_u8(src_m), vld1q_u8(kRepeatTbl[tidx]));
@@ -2071,13 +2073,15 @@ size_t paca_lz_compress_gram512(paca_mf_u16_ctx_t *mf16,
     return out_pos;
 }
 
-__attribute__((noinline))
+PACA_NOINLINE
 static bool exec_seq_tile_u16(const lz_dec_seq_t *tile, uint32_t cnt,
                               const uint16_t **io_lit_p, const uint16_t *lit_e,
                               uint16_t *out, size_t *io_pos, size_t hist_avail, size_t tok_len) {
     const uint16_t *lit_p = *io_lit_p;
     size_t pos = *io_pos;
+#if PACA_USE_NEON
     const size_t fast_lim = (tok_len > 16u) ? (tok_len - 16u) : 0;
+#endif
 
     for (uint32_t i = 0; i < cnt; i++) {
         if (i + 8u < cnt) {
@@ -2085,7 +2089,7 @@ static bool exec_seq_tile_u16(const lz_dec_seq_t *tile, uint32_t cnt,
             uint32_t pf_p = tile[i + 8u].match_pos;
             ptrdiff_t pf_off = (pf_d <= hist_avail + pf_p && pf_p <= tok_len)
                              ? ((ptrdiff_t)pf_p - (ptrdiff_t)pf_d) : 0;
-            __builtin_prefetch(out + pf_off, 0, 1);
+            paca_prefetch(out + pf_off);
         }
 
         uint32_t ll   = tile[i].ll;
@@ -2093,7 +2097,7 @@ static bool exec_seq_tile_u16(const lz_dec_seq_t *tile, uint32_t cnt,
         uint32_t dist = tile[i].dist;
         if (__builtin_expect((size_t)ll + (size_t)ml > tok_len - pos || (size_t)(lit_e - lit_p) < ll, 0)) return false;
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(pos + ll <= fast_lim, 1)) {
             vst1q_u8((uint8_t *)(out + pos), vld1q_u8((const uint8_t *)lit_p));
             if (__builtin_expect(ll > 8u, 0)) {
@@ -2111,7 +2115,7 @@ static bool exec_seq_tile_u16(const lz_dec_seq_t *tile, uint32_t cnt,
         if (__builtin_expect(dist == 0u || dist > hist_avail + pos, 0)) return false;
         uint16_t *dst_m = out + pos;
         const uint16_t *src_m = dst_m - dist;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(pos + ml <= fast_lim, 1)) {
             uint8_t *db = (uint8_t *)dst_m;
             const uint8_t *sb = (const uint8_t *)src_m;
@@ -2177,7 +2181,9 @@ static bool exec_seq_tile_u16_psym(const lz_dec_seq_t * restrict tile, uint32_t 
     const uint32_t * restrict lut_lo  = gc->dec_lut_lo;
     const uint16_t * restrict blut_sh = gc->blut_sh;
     const uint16_t * restrict plut_lb = gc->plut_lb;
+#if PACA_USE_NEON
     const size_t fast_lim = (tok_len > 16u) ? (tok_len - 16u) : 0u;
+#endif
 
     /* Pre-sum tile literals so we check safe_bp ONCE per 256-seq tile instead of per literal! */
     uint32_t tile_lits = 0;
@@ -2213,7 +2219,7 @@ static bool exec_seq_tile_u16_psym(const lz_dec_seq_t * restrict tile, uint32_t 
             uint32_t pf_p = tile[s + 8u].match_pos;
             ptrdiff_t pf_off = (pf_d <= hist_avail + pf_p && pf_p <= tok_len)
                              ? ((ptrdiff_t)pf_p - (ptrdiff_t)pf_d) : 0;
-            __builtin_prefetch(out + pf_off, 0, 1);
+            paca_prefetch(out + pf_off);
         }
 
         uint32_t ll   = tile[s].ll;
@@ -2262,7 +2268,7 @@ static bool exec_seq_tile_u16_psym(const lz_dec_seq_t * restrict tile, uint32_t 
         const uint16_t *src_m = dst_m - dist;
         /* Read last token from source BEFORE vector store to eliminate M4 vector-to-scalar STLF stall! */
         uint16_t match_last_tok = (__builtin_expect(dist >= ml, 1)) ? src_m[ml - 1u] : 0u;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         if (__builtin_expect(pos + ml <= fast_lim, 1)) {
             uint8_t *db = (uint8_t *)dst_m;
             const uint8_t *sb = (const uint8_t *)src_m;
@@ -2384,7 +2390,7 @@ size_t paca_lz_decompress_gram512(const uint8_t *src, size_t src_len,
     uint8_t  *off_buf[4] = {scratch + off_o[0], scratch + off_o[1], scratch + off_o[2], scratch + off_o[3]};
     uint8_t  *rb_pad     = scratch + off_rb;
 
-    static _Thread_local paca_tans_gram_cache_t loc_gj_cache;
+    static PACA_THREAD_LOCAL paca_tans_gram_cache_t loc_gj_cache;
     paca_tans_gram_cache_t *gj_c = reuse ? &reuse->gram_joint : &loc_gj_cache;
     uint32_t ps_st = 0;
     uint64_t ps_bp = 0, ps_end_bp = 0, ps_safe_bp = 0;

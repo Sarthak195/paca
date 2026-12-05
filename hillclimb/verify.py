@@ -316,7 +316,9 @@ def _verify_roundtrip_file(
             ),
             None,
         )
-    if comp_path.stat().st_ino == in_path.stat().st_ino and comp_path.stat().st_dev == in_path.stat().st_dev:
+    comp_st = comp_path.stat()
+    in_st = in_path.stat()
+    if comp_st.st_ino != 0 and comp_st.st_ino == in_st.st_ino and comp_st.st_dev == in_st.st_dev:
         return (
             CheckFailure(
                 category="anti_cheat",

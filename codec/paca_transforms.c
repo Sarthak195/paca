@@ -3,7 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
 #include <arm_neon.h>
 #endif
 
@@ -430,14 +430,16 @@ size_t paca_gram512_inverse(const uint16_t *in, size_t in_len,
                             const paca_gram512_table_t *gt) {
     uint8_t *dst = out;
     uint8_t *out_end = out + expected_out_len;
+#if PACA_USE_NEON
     uint8_t *fast_end64 = (expected_out_len >= 64u) ? (out_end - 64u) : NULL;
     uint8_t *fast_end16 = (expected_out_len >= 16u) ? (out_end - 16u) : NULL;
+#endif
     const uint8_t (*eb)[16] = gt->exp_bytes;
     const uint8_t *el = gt->exp_len;
     const uint16_t max_tok = (uint16_t)(256u + gt->n_rules);
     size_t i = 0;
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     if (fast_end64) {
         while (i + 4u <= in_len && dst <= fast_end64) {
             uint16_t s0 = in[i + 0u];
@@ -515,7 +517,7 @@ static void arm64_bcj_inv_slice(uint8_t *out, size_t len, uint32_t base_pc) {
     size_t n4 = len & ~(size_t)3u;
     size_t i = 0;
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     const uint32x4_t v_op6_mask  = vdupq_n_u32(0xFC000000u);
     const uint32x4_t v_bl_op     = vdupq_n_u32(0x94000000u);
     const uint32x4_t v_b_op      = vdupq_n_u32(0x14000000u);
@@ -694,13 +696,13 @@ static void x86_bcj_lzma_exact(uint8_t *data, size_t size, uint32_t ip, int enco
     size_t pos = 0, prev_pos = (size_t)-1;
     uint32_t mask = 0;
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     const uint8x16_t v_m  = vdupq_n_u8(0xFEu);
     const uint8x16_t v_e8 = vdupq_n_u8(0xE8u);
 #endif
 
     while (pos < limit) {
-#if defined(__aarch64__)
+#if PACA_USE_NEON
         while (pos + 16u <= limit) {
             uint8x16_t v  = vld1q_u8(data + pos);
             uint8x16_t eq = vceqq_u8(vandq_u8(v, v_m), v_e8);
@@ -897,7 +899,7 @@ bool paca_colalg_find_best(const uint8_t *in, uint8_t *out, size_t len,
     return found;
 }
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
 
 static inline void neon_transpose_16x16(const uint8x16_t q[16], uint8x16_t rowv[16]) {
     uint8x16_t a[16];
@@ -1128,7 +1130,7 @@ static void inverse_colalg_scalar(const uint8_t *in, uint8_t *out, size_t len,
 void paca_colalg_inverse(const uint8_t *in, uint8_t *out, size_t len,
                          const paca_colalg_cfg_t *cfg) {
     size_t W = (size_t)2u << cfg->w_idx;
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     if (W == 16) { inverse_colalg_16_neon(in, out, len, cfg->filters); return; }
     if (W == 32) { inverse_colalg_32_neon(in, out, len, cfg->filters); return; }
     if (W == 8)  { inverse_colalg_8_neon(in, out, len, cfg->filters); return; }

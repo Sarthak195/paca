@@ -4,8 +4,54 @@
 #include <stdlib.h>
 
 /* ============================================================================
- * 4-Way Parallel Hardware CRC32C (Exact GF(2) Matrix Combine, >14 GB/s on M4)
+ * 3-Tier Bit-Exact CRC32C (ARMv8 / SSE4.2 4-Way Parallel + Portable Slicing-by-8)
  * ============================================================================ */
+
+static uint32_t g_crc32c_sb8[8][256];
+static bool     g_crc32c_sb8_ready = false;
+
+static void init_crc32c_sb8(void) {
+    if (__builtin_expect(g_crc32c_sb8_ready, 1)) return;
+    for (uint32_t i = 0; i < 256u; i++) {
+        uint32_t c = i;
+        for (int b = 0; b < 8; b++) {
+            c = (c >> 1) ^ (0x82F63B78u & (uint32_t)-(int32_t)(c & 1u));
+        }
+        g_crc32c_sb8[0][i] = c;
+    }
+    for (int t = 1; t < 8; t++) {
+        for (uint32_t i = 0; i < 256u; i++) {
+            uint32_t c = g_crc32c_sb8[t - 1][i];
+            g_crc32c_sb8[t][i] = (c >> 8) ^ g_crc32c_sb8[0][c & 0xFFu];
+        }
+    }
+    g_crc32c_sb8_ready = true;
+}
+
+uint32_t paca_crc32c_sw_sb8(uint32_t crc, const uint8_t *data, size_t len) {
+    init_crc32c_sb8();
+    size_t i = 0;
+    while (i + 8u <= len) {
+        uint32_t lo = paca_read_le32(data + i) ^ crc;
+        uint32_t hi = paca_read_le32(data + i + 4u);
+        crc = g_crc32c_sb8[7][ lo        & 0xFFu] ^
+              g_crc32c_sb8[6][(lo >>  8) & 0xFFu] ^
+              g_crc32c_sb8[5][(lo >> 16) & 0xFFu] ^
+              g_crc32c_sb8[4][(lo >> 24) & 0xFFu] ^
+              g_crc32c_sb8[3][ hi        & 0xFFu] ^
+              g_crc32c_sb8[2][(hi >>  8) & 0xFFu] ^
+              g_crc32c_sb8[1][(hi >> 16) & 0xFFu] ^
+              g_crc32c_sb8[0][(hi >> 24) & 0xFFu];
+        i += 8u;
+    }
+    while (i < len) {
+        crc = (crc >> 8) ^ g_crc32c_sb8[0][(crc ^ data[i]) & 0xFFu];
+        i++;
+    }
+    return crc;
+}
+
+#if PACA_USE_ARM64_CRC32 || PACA_USE_SSE42_CRC32
 
 static uint32_t gf2_mat_vec(const uint32_t mat[32], uint32_t vec) {
     uint32_t sum = 0;
@@ -42,9 +88,11 @@ static void init_crc_mat4096(void) {
     g_crc_mat_ready = true;
 }
 
-uint32_t paca_crc32c(const uint8_t *data, size_t len) {
+#endif
+
+uint32_t paca_crc32c_parallel(const uint8_t *data, size_t len) {
     uint32_t crc = 0xFFFFFFFFu;
-#if defined(__aarch64__) && defined(__ARM_FEATURE_CRC32)
+#if PACA_USE_ARM64_CRC32
     if (len >= 16384u) {
         init_crc_mat4096();
         while (len >= 16384u) {
@@ -71,9 +119,40 @@ uint32_t paca_crc32c(const uint8_t *data, size_t len) {
             len  -= 16384;
         }
     }
+#elif PACA_USE_SSE42_CRC32
+    if (len >= 16384u) {
+        init_crc_mat4096();
+        while (len >= 16384u) {
+            uint64_t c0 = (uint64_t)crc, c1 = 0, c2 = 0, c3 = 0;
+            const uint8_t *p0 = data;
+            const uint8_t *p1 = data + 4096;
+            const uint8_t *p2 = data + 8192;
+            const uint8_t *p3 = data + 12288;
+            for (size_t i = 0; i < 4096; i += 16) {
+                uint64_t a0, a1, a2, a3, b0, b1, b2, b3;
+                memcpy(&a0, p0 + i, 8);     memcpy(&a1, p1 + i, 8);
+                memcpy(&a2, p2 + i, 8);     memcpy(&a3, p3 + i, 8);
+                c0 = _mm_crc32_u64(c0, a0); c1 = _mm_crc32_u64(c1, a1);
+                c2 = _mm_crc32_u64(c2, a2); c3 = _mm_crc32_u64(c3, a3);
+                memcpy(&b0, p0 + i + 8, 8); memcpy(&b1, p1 + i + 8, 8);
+                memcpy(&b2, p2 + i + 8, 8); memcpy(&b3, p3 + i + 8, 8);
+                c0 = _mm_crc32_u64(c0, b0); c1 = _mm_crc32_u64(c1, b1);
+                c2 = _mm_crc32_u64(c2, b2); c3 = _mm_crc32_u64(c3, b3);
+            }
+            crc = gf2_mat_vec(g_crc_mat4096, (uint32_t)c0) ^ (uint32_t)c1;
+            crc = gf2_mat_vec(g_crc_mat4096, crc) ^ (uint32_t)c2;
+            crc = gf2_mat_vec(g_crc_mat4096, crc) ^ (uint32_t)c3;
+            data += 16384;
+            len  -= 16384;
+        }
+    }
 #endif
-    crc = paca_crc32c_serial(crc, data, len);
+    crc = paca_crc32c_hw(crc, data, len);
     return ~crc;
+}
+
+uint32_t paca_crc32c(const uint8_t *data, size_t len) {
+    return paca_crc32c_parallel(data, len);
 }
 
 /* ============================================================================
@@ -311,10 +390,10 @@ size_t paca_decompressed_size(const uint8_t *src, size_t src_len) {
  * Thread-Local Persistent Encoder State (Fast -1/-3/-6 Zero-Alloc Reuse!)
  * ============================================================================ */
 
-static _Thread_local paca_mf_ctx_t   *g_tls_mf_fast = NULL; /* level 1..6 persistent ctx */
-static _Thread_local paca_lz_reuse_t *g_tls_enc_cur = NULL;
-static _Thread_local paca_lz_reuse_t *g_tls_enc_try = NULL;
-static _Thread_local paca_lz_reuse_t *g_tls_enc_win = NULL;
+static PACA_THREAD_LOCAL paca_mf_ctx_t   *g_tls_mf_fast = NULL; /* level 1..6 persistent ctx */
+static PACA_THREAD_LOCAL paca_lz_reuse_t *g_tls_enc_cur = NULL;
+static PACA_THREAD_LOCAL paca_lz_reuse_t *g_tls_enc_try = NULL;
+static PACA_THREAD_LOCAL paca_lz_reuse_t *g_tls_enc_win = NULL;
 
 static bool ensure_enc_reuse_bufs(void) {
     if (!g_tls_enc_cur) g_tls_enc_cur = (paca_lz_reuse_t *)calloc(1, sizeof(paca_lz_reuse_t));
@@ -913,13 +992,13 @@ size_t paca_compress(const uint8_t *src, size_t src_len,
  * Public API: Decompress (Zero Extra Copies + Deferred Per-Block BCJ + Reuse)
  * ============================================================================ */
 
-static _Thread_local uint8_t              *g_trans_tmp = NULL;
-static _Thread_local size_t                g_trans_tmp_cap = 0;
-static _Thread_local uint16_t             *g_gram_dec_win = NULL;
-static _Thread_local size_t                g_gram_dec_win_cap = 0;
-static _Thread_local paca_lz_reuse_t      *g_dec_reuse = NULL;
-static _Thread_local paca_gram512_table_t  g_dec_gram_tbl;
-static _Thread_local uint8_t               g_dec_gram_lb[PACA_GRAM_MAX_TOK];
+static PACA_THREAD_LOCAL uint8_t              *g_trans_tmp = NULL;
+static PACA_THREAD_LOCAL size_t                g_trans_tmp_cap = 0;
+static PACA_THREAD_LOCAL uint16_t             *g_gram_dec_win = NULL;
+static PACA_THREAD_LOCAL size_t                g_gram_dec_win_cap = 0;
+static PACA_THREAD_LOCAL paca_lz_reuse_t      *g_dec_reuse = NULL;
+static PACA_THREAD_LOCAL paca_gram512_table_t  g_dec_gram_tbl;
+static PACA_THREAD_LOCAL uint8_t               g_dec_gram_lb[PACA_GRAM_MAX_TOK];
 
 static uint8_t *get_trans_tmp(size_t need) {
     if (need > g_trans_tmp_cap) {

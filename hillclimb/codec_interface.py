@@ -154,6 +154,9 @@ class CodecSpec:
             except ValueError:
                 crash_sig = f"SIG{sig_num}"
             crashed = True
+        elif os.name == "nt" and rc >= 0xC0000000:
+            crash_sig = f"NTSTATUS_0x{rc:08X}"
+            crashed = True
         elif rc >= 128 and (rc - 128) in CRASH_SIGNALS:
             sig_num = rc - 128
             try:
@@ -216,6 +219,19 @@ class CodecSpec:
         )
 
 
+def _split_cmd(cmd_str: str) -> List[str]:
+    """Cross-platform command tokenizer preserving Windows backslash paths."""
+    if os.name == "nt":
+        tokens = shlex.split(cmd_str, posix=False)
+        cleaned: List[str] = []
+        for tok in tokens:
+            if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ('"', "'"):
+                tok = tok[1:-1]
+            cleaned.append(tok)
+        return cleaned
+    return shlex.split(cmd_str)
+
+
 def build_codec_spec(
     *,
     name: str = "candidate",
@@ -238,8 +254,8 @@ def build_codec_spec(
          (or `<cmd> c` / `<cmd> d` with `stdio=True`)
     """
     if compress_cmd and decompress_cmd:
-        c_argv = shlex.split(compress_cmd)
-        d_argv = shlex.split(decompress_cmd)
+        c_argv = _split_cmd(compress_cmd)
+        d_argv = _split_cmd(decompress_cmd)
         uses_placeholders = any("{in}" in t or "{out}" in t for t in c_argv + d_argv)
         is_stdio = stdio or not uses_placeholders
         return CodecSpec(
@@ -309,7 +325,7 @@ def build_codec_spec(
     if not cmd:
         raise ValueError("Must provide --cmd, --preset, or both --compress-cmd and --decompress-cmd")
 
-    base = shlex.split(cmd)
+    base = _split_cmd(cmd)
     if stdio:
         c_argv = [*base, "c"]
         d_argv = [*base, "d"]

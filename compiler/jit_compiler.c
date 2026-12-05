@@ -9,7 +9,7 @@
  * ============================================================================ */
 
 /* Small-offset (dist = 1..15) repeat shuffle patterns for ARM64 NEON TBL */
-static const uint8_t k_repeat_tbl[16][16] __attribute__((aligned(64))) = {
+static PACA_JIT_ALIGN(64) const uint8_t k_repeat_tbl[16][16] = {
     {0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0}, /* d=0 (unused) */
     {0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0}, /* d=1  step=16 */
     {0,1,0,1, 0,1,0,1, 0,1,0,1, 0,1,0,1}, /* d=2  step=16 */
@@ -28,12 +28,12 @@ static const uint8_t k_repeat_tbl[16][16] __attribute__((aligned(64))) = {
     {0,1,2,3, 4,5,6,7, 8,9,10,11,12,13,14,0}/* d=15 step=15 */
 };
 
-static const uint8_t k_repeat_step[16] __attribute__((aligned(16))) = {
+static PACA_JIT_ALIGN(16) const uint8_t k_repeat_step[16] = {
     16, 16, 16, 15, 16, 15, 12, 14, 16, 9, 10, 11, 12, 13, 14, 15
 };
 
 /* NEON constants for ARM64 BL inverse */
-static const uint32_t k_bl_lane_idx[4] __attribute__((aligned(16))) = {0, 1, 2, 3};
+static PACA_JIT_ALIGN(16) const uint32_t k_bl_lane_idx[4] = {0, 1, 2, 3};
 
 /* ============================================================================
  * Kernel 1A: Specialized 8-Way Order-0 rANS (Pointer Mode & CSINC u16 Mode)
@@ -621,12 +621,19 @@ paca_rans8_o1_fn_t paca_jit_compile_rans8_o1(paca_jit_arena_t *arena,
  * before a single 64-bit `STR X28, [x2], #8` store!
  * ============================================================================ */
 
+#if PACA_USE_ARM64_JIT
+#  if defined(__APPLE__)
+#    define PACA_ASM_LBL(name) "_" #name ":\n"
+#  else
+#    define PACA_ASM_LBL(name) #name ":\n"
+#  endif
+
 __asm__(
     ".text\n"
     ".p2align 2\n"
 
     /* Args: x0=states, x1=ptrs, x2=out, x3=num_groups, x4=ref */
-    "_paca_st_r8_pro_start:\n"
+    PACA_ASM_LBL(paca_st_r8_pro_start)
     "stp x19, x20, [sp, #-96]!\n"
     "stp x21, x22, [sp, #16]\n"
     "stp x23, x24, [sp, #32]\n"
@@ -658,10 +665,10 @@ __asm__(
     "movk x1, #0, lsl #16\n"
     "movk x1, #0, lsl #32\n"
     "movk x1, #0, lsl #48\n"
-    "_paca_st_r8_pro_end:\n"
+    PACA_ASM_LBL(paca_st_r8_pro_end)
 
     /* 8-way branchless rANS decode (PROB_BITS=12, RANS_L=65536), packing 8 bytes into x28 */
-    "_paca_st_r8_body_start:\n"
+    PACA_ASM_LBL(paca_st_r8_body_start)
     /* Pair 0,1 */
     "ubfx w13, w5, #0, #12\n"
     "ubfx w14, w6, #0, #12\n"
@@ -773,23 +780,23 @@ __asm__(
     "cmp  w22, #16, lsl #12\n"
     "csel w22, w16, w22, lo\n"
     "csel x26, x17, x26, lo\n"
-    "_paca_st_r8_body_end:\n"
+    PACA_ASM_LBL(paca_st_r8_body_end)
 
     /* Fused 8-byte XOR: 1 instruction! */
-    "_paca_st_r8_xor_start:\n"
+    PACA_ASM_LBL(paca_st_r8_xor_start)
     "eor x28, x28, x1\n"
-    "_paca_st_r8_xor_end:\n"
+    PACA_ASM_LBL(paca_st_r8_xor_end)
 
     /* Fused 8-byte NEON Sub-Literal mod-256 byte-add: out[i] = dec[i] + ref[i] */
-    "_paca_st_r8_sublit_start:\n"
+    PACA_ASM_LBL(paca_st_r8_sublit_start)
     "fmov d0, x28\n"
     "ldr  d1, [x4], #8\n"
     "add  v0.8b, v0.8b, v1.8b\n"
     "fmov x28, d0\n"
-    "_paca_st_r8_sublit_end:\n"
+    PACA_ASM_LBL(paca_st_r8_sublit_end)
 
     /* Fused 8-byte Delta1 prefix sum using carry w1 */
-    "_paca_st_r8_delta_start:\n"
+    PACA_ASM_LBL(paca_st_r8_delta_start)
     "and  w13, w28, #0xff\n"
     "add  w1,  w1,  w13\n"
     "bfi  x28, x1,  #0,  #8\n"
@@ -814,15 +821,15 @@ __asm__(
     "ubfx x13, x28, #56, #8\n"
     "add  w1,  w1,  w13\n"
     "bfi  x28, x1,  #56, #8\n"
-    "_paca_st_r8_delta_end:\n"
+    PACA_ASM_LBL(paca_st_r8_delta_end)
 
-    "_paca_st_r8_latch_start:\n"
+    PACA_ASM_LBL(paca_st_r8_latch_start)
     "str  x28, [x2], #8\n"
     "subs x3,  x3, #1\n"
     "2: b.ne 2b\n"                     /* insn 2: BCOND_REL19 hole 1 (loop_top) */
-    "_paca_st_r8_latch_end:\n"
+    PACA_ASM_LBL(paca_st_r8_latch_end)
 
-    "_paca_st_r8_epi_start:\n"
+    PACA_ASM_LBL(paca_st_r8_epi_start)
     "ldp x0,  x1,  [sp, #80]\n"
     "str w5,  [x0, #0]\n"
     "str w6,  [x0, #4]\n"
@@ -846,17 +853,19 @@ __asm__(
     "ldp x21, x22, [sp, #16]\n"
     "ldp x19, x20, [sp], #96\n"
     "ret\n"
-    "_paca_st_r8_epi_end:\n"
+    PACA_ASM_LBL(paca_st_r8_epi_end)
 
-    "_paca_st_r8_exit_start:\n"
+    PACA_ASM_LBL(paca_st_r8_exit_start)
     "ldp x27, x28, [sp, #64]\n"
     "ldp x25, x26, [sp, #48]\n"
     "ldp x23, x24, [sp, #32]\n"
     "ldp x21, x22, [sp, #16]\n"
     "ldp x19, x20, [sp], #96\n"
     "ret\n"
-    "_paca_st_r8_exit_end:\n"
+    PACA_ASM_LBL(paca_st_r8_exit_end)
 );
+
+#undef PACA_ASM_LBL
 
 extern const uint32_t paca_st_r8_pro_start[],    paca_st_r8_pro_end[];
 extern const uint32_t paca_st_r8_body_start[],   paca_st_r8_body_end[];
@@ -927,6 +936,23 @@ paca_rans8_fused_fn_t paca_jit_compile_cp_rans8_fused(paca_jit_arena_t *arena,
     if (out_code_bytes) *out_code_bytes = bytes;
     return (paca_rans8_fused_fn_t)fn;
 }
+
+#else
+
+paca_rans8_fused_fn_t paca_jit_compile_cp_rans8_fused(paca_jit_arena_t *arena,
+                                                      const uint32_t *lut,
+                                                      paca_ir_fuse_mode_t fuse_mode,
+                                                      uint8_t fuse_key,
+                                                      size_t *out_code_bytes) {
+    (void)arena;
+    (void)lut;
+    (void)fuse_mode;
+    (void)fuse_key;
+    if (out_code_bytes) *out_code_bytes = 0;
+    return NULL;
+}
+
+#endif
 
 /* ============================================================================
  * Kernel 4: Hand-Emitted ARM64 NEON Branchless LZ Token-Stream Executor
@@ -1248,7 +1274,7 @@ paca_arm64_bl_inv_fn_t paca_jit_compile_arm64_bl_inv(paca_jit_arena_t *arena,
  * ============================================================================ */
 
 /* Storage for up to 4 mask vectors in static ring (each 64 bytes) for JIT constant pointers */
-static uint8_t g_col16_masks[4][16] __attribute__((aligned(64)));
+static PACA_JIT_ALIGN(64) uint8_t g_col16_masks[4][16];
 
 paca_col_inv_fn_t paca_jit_compile_col16_inv(paca_jit_arena_t *arena,
                                              const uint8_t filters[16],
@@ -1584,7 +1610,11 @@ int paca_tans_build_tables(paca_tans_tables_t *t,
     const uint32_t mask = M - 1u;
     const uint32_t step = (M >> 1) + (M >> 3) + 3u;
 
+#if defined(_WIN32)
+    t->dec_lut   = (uint32_t *)malloc((size_t)num_clusters * M * sizeof(uint32_t));
+#else
     t->dec_lut   = (uint32_t *)aligned_alloc(64, (size_t)num_clusters * M * sizeof(uint32_t));
+#endif
     t->enc_next  = (uint16_t *)calloc((size_t)num_clusters * 256u * M, sizeof(uint16_t));
     t->enc_nbits = (uint8_t *)calloc((size_t)num_clusters * 256u * M, sizeof(uint8_t));
     t->enc_base  = (uint16_t *)calloc((size_t)num_clusters * M, sizeof(uint16_t));

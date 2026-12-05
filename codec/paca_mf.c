@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__aarch64__)
+#if PACA_USE_NEON
 #include <arm_neon.h>
 #endif
 
@@ -48,7 +48,7 @@ static inline uint32_t mf_match_len_fast(const uint8_t *a, const uint8_t *b, uin
     uint32_t ml = 0;
     while (ml + 8u <= max_len) {
         uint64_t diff = paca_read_le64(a + ml) ^ paca_read_le64(b + ml);
-        if (diff != 0) return ml + (uint32_t)(__builtin_ctzll(diff) >> 3);
+        if (diff != 0) return ml + (uint32_t)(paca_ctz64(diff) >> 3);
         ml += 8u;
     }
     while (ml < max_len && a[ml] == b[ml]) ml++;
@@ -58,7 +58,7 @@ static inline uint32_t mf_match_len_fast(const uint8_t *a, const uint8_t *b, uin
 static inline uint32_t mf_match_len_u64(const uint8_t *a, const uint8_t *b, uint32_t max_len) {
     if (__builtin_expect(max_len >= 8u, 1)) {
         uint64_t diff = paca_read_le64(a) ^ paca_read_le64(b);
-        if (diff != 0) return (uint32_t)(__builtin_ctzll(diff) >> 3);
+        if (diff != 0) return (uint32_t)(paca_ctz64(diff) >> 3);
         return 8u + mf_match_len_fast(a + 8u, b + 8u, max_len - 8u);
     }
     uint32_t ml = 0;
@@ -73,7 +73,7 @@ static inline uint32_t mf_match_len_u16(const uint16_t *a, const uint16_t *b, ui
         memcpy(&va, a + ml, 8);
         memcpy(&vb, b + ml, 8);
         uint64_t diff = va ^ vb;
-        if (diff != 0) return ml + (uint32_t)(__builtin_ctzll(diff) >> 4);
+        if (diff != 0) return ml + (uint32_t)(paca_ctz64(diff) >> 4);
         ml += 4u;
     }
     while (ml < max_len && a[ml] == b[ml]) ml++;
@@ -115,15 +115,15 @@ static uint32_t calc_win_bits(size_t max_window, uint32_t min_b, uint32_t max_b)
  * NEON 4-Way (32B) & 16-Way (128B = 1 Apple M4 CL) Ring Buckets
  * ============================================================================ */
 
-typedef struct __attribute__((aligned(32))) {
-    uint16_t tags[4];
+typedef struct {
+    PACA_ALIGN(32) uint16_t tags[4];
     uint32_t pos[4];
     uint32_t cursor;
     uint32_t _pad;
 } mf_simd4_bucket_t;
 
-typedef struct __attribute__((aligned(128))) {
-    uint8_t  tags[16];
+typedef struct {
+    PACA_ALIGN(128) uint8_t tags[16];
     uint32_t pos[16];
     uint16_t tag_hi[16];
     uint32_t cursor;
@@ -195,7 +195,7 @@ struct paca_mf_ctx {
     uint32_t          (*em_o1_cnt)[256];
 };
 
-static __attribute__((noinline)) bool mf_ensure_dp_alloc(paca_mf_ctx_t *ctx) {
+static PACA_NOINLINE bool mf_ensure_dp_alloc(paca_mf_ctx_t *ctx) {
     size_t nb = ctx->max_block;
     if (!ctx->pos_off) {
         ctx->pos_off   = (uint32_t *)mf_aligned_calloc(64, (nb + 2u) * sizeof(uint32_t));
@@ -213,7 +213,7 @@ static __attribute__((noinline)) bool mf_ensure_dp_alloc(paca_mf_ctx_t *ctx) {
     return true;
 }
 
-static __attribute__((noinline)) bool mf_ensure_tier_alloc(paca_mf_ctx_t *ctx, int level) {
+static PACA_NOINLINE bool mf_ensure_tier_alloc(paca_mf_ctx_t *ctx, int level) {
     if (level <= 2) {
         if (!ctx->ht1_packed) {
             ctx->ht1_packed = (uint64_t *)mf_aligned_calloc(64, MF_H1_SIZE * sizeof(uint64_t));
@@ -243,7 +243,7 @@ static __attribute__((noinline)) bool mf_ensure_tier_alloc(paca_mf_ctx_t *ctx, i
     return true;
 }
 
-static __attribute__((noinline)) bool mf_ensure_block_cap(paca_mf_ctx_t *ctx, size_t len) {
+static PACA_NOINLINE bool mf_ensure_block_cap(paca_mf_ctx_t *ctx, size_t len) {
     if (len <= ctx->max_block) return true;
     free(ctx->pos_off);   ctx->pos_off   = NULL;
     free(ctx->pool);      ctx->pool      = NULL;
@@ -255,7 +255,7 @@ static __attribute__((noinline)) bool mf_ensure_block_cap(paca_mf_ctx_t *ctx, si
     return mf_ensure_dp_alloc(ctx);
 }
 
-static __attribute__((noinline)) void mf_hard_zero_tables(paca_mf_ctx_t *ctx) {
+static PACA_NOINLINE void mf_hard_zero_tables(paca_mf_ctx_t *ctx) {
     if (ctx->ht1_packed) memset(ctx->ht1_packed, 0, MF_H1_SIZE * sizeof(uint64_t));
     if (ctx->simd4_tbl)  memset(ctx->simd4_tbl, 0, MF_SIMD4_SIZE * sizeof(mf_simd4_bucket_t));
     if (ctx->simd16_tbl) memset(ctx->simd16_tbl, 0, MF_SIMD16_SIZE * sizeof(mf_simd16_bucket_t));
@@ -458,7 +458,7 @@ fast_done:
  * ============================================================================ */
 
 static inline uint64_t mf_simd4_tag_mask(const mf_simd4_bucket_t *bkt, uint16_t tg) {
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     uint16x4_t vt = vld1_u16(bkt->tags);
     uint16x4_t eq = vceq_u16(vt, vdup_n_u16(tg));
     return vget_lane_u64(vreinterpret_u64_u16(eq), 0);
@@ -525,7 +525,7 @@ static inline mf_lazy_best_t mf_simd4_probe5(
         uint32_t v4 = (uint32_t)v8;
         uint8_t  b4 = ip[4];
         while (mm != 0) {
-            int k = __builtin_ctzll(mm) >> 4;
+            int k = paca_ctz64(mm) >> 4;
             mm &= ~(0xFFFFULL << (k * 16));
             uint32_t cpos = bkt->pos[k];
             if (cpos < limit || cpos >= cur_abs) continue;
@@ -569,7 +569,7 @@ static inline mf_lazy_best_t mf_simd4_probe(
         uint32_t limit = (cur_abs > max_window && cur_abs - max_window > base_limit)
                        ? (cur_abs - max_window) : base_limit;
         while (mm != 0) {
-            int k = __builtin_ctzll(mm) >> 4;
+            int k = paca_ctz64(mm) >> 4;
             mm &= ~(0xFFFFULL << (k * 16));
             uint32_t cpos = bkt->pos[k];
             if (cpos < limit || cpos >= cur_abs) continue;
@@ -764,7 +764,7 @@ lazy_done:
  * ============================================================================ */
 
 static inline uint32_t mf_simd16_tag_mask(const mf_simd16_bucket_t *bkt, uint8_t tg8) {
-#if defined(__aarch64__)
+#if PACA_USE_NEON
     static const uint8_t kBits16[16] = {
         1, 2, 4, 8, 16, 32, 64, 128,
         1, 2, 4, 8, 16, 32, 64, 128
@@ -878,7 +878,7 @@ static inline mf_t6_cand_t mf_simd16_find_best(const uint8_t *win_base, size_t t
             uint32_t best_len = (best.ml >= 4u) ? best.ml : 3u;
             uint8_t tail_b = (best_len < max_ml) ? ip[best_len] : 0u;
             while (mm != 0) {
-                int k = __builtin_ctz(mm);
+                int k = paca_ctz32(mm);
                 mm &= mm - 1u;
                 if (bkt->tag_hi[k] != tg16) continue;
                 uint32_t cpos = bkt->pos[k];
@@ -1331,7 +1331,7 @@ static bool mf_bt_find_block(paca_mf_ctx_t *ctx,
                              ? (pos - max_dist) : base_limit;
 
         if (idx + 6u < len) {
-            __builtin_prefetch(&bt_h4[mf_hash4_u32(paca_read_le32(cur_p + 2u), MF_H4_BT_BITS)], 0, 1);
+            paca_prefetch(&bt_h4[mf_hash4_u32(paca_read_le32(cur_p + 2u), MF_H4_BT_BITS)]);
         }
 
         if (i >= 1u && max_ml >= 64u &&
@@ -1445,8 +1445,8 @@ static bool mf_bt_find_block(paca_mf_ctx_t *ctx,
                 uint32_t *node = &bt_son[(cur & win_mask) << 1];
                 const uint8_t *ref_p = win_base + (cur - win_abs);
                 uint32_t c0 = node[0], c1 = node[1];
-                if (c0 >= limit) __builtin_prefetch(win_base + (c0 - win_abs), 0, 1);
-                if (c1 >= limit) __builtin_prefetch(win_base + (c1 - win_abs), 0, 1);
+                if (c0 >= limit) paca_prefetch(win_base + (c0 - win_abs));
+                if (c1 >= limit) paca_prefetch(win_base + (c1 - win_abs));
 
                 uint32_t ml = (len0 < len1) ? len0 : len1;
                 if (ml > max_ml) ml = max_ml;
@@ -2364,7 +2364,7 @@ static inline mf_t6_cand_t u16_simd16_find_best(const uint16_t *win_base, size_t
         if (best.ml < 48u) {
             uint32_t mm = mf_simd16_tag_mask(bkt, tg8);
             while (mm != 0) {
-                int k = __builtin_ctz(mm);
+                int k = paca_ctz32(mm);
                 mm &= mm - 1u;
                 if (bkt->tag_hi[k] != tg16) continue;
                 uint32_t cpos = bkt->pos[k];

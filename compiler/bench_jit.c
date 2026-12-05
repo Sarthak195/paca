@@ -2,7 +2,9 @@
 #include "jit_compiler.h"
 #include "paca_ir.h"
 
+#if PACA_USE_ARM64_JIT
 #include <arm_neon.h>
+#endif
 #include <assert.h>
 #include <math.h>
 #include <stdbool.h>
@@ -423,6 +425,7 @@ static void c_col16_inv_neon(const uint8_t *in_colmajor, uint8_t *out_rowmajor,
     const uint8_t *c[16];
     for (int k = 0; k < 16; k++) c[k] = in_colmajor + (size_t)k * rows;
 
+#if PACA_USE_ARM64_JIT
     uint8x16_t acc = vdupq_n_u8(0);
     uint8x16_t dlt = vdupq_n_u8(0);
     uint8_t m_id[16], m_d1[16], m_a2[16], m_x1[16];
@@ -473,6 +476,20 @@ static void c_col16_inv_neon(const uint8_t *in_colmajor, uint8_t *out_rowmajor,
             vst1q_u8(out_rowmajor + (r + (size_t)j) * 16, acc);
         }
     }
+#else
+    uint8_t acc[16] = {0}, dlt[16] = {0};
+    for (size_t r = 0; r < rows; r++) {
+        uint8_t *dst = out_rowmajor + r * 16;
+        for (int k = 0; k < 16; k++) {
+            uint8_t x = c[k][r];
+            if (filters[k] == 0) acc[k] = x;
+            else if (filters[k] == 1) acc[k] = (uint8_t)(acc[k] + x);
+            else if (filters[k] == 2) { dlt[k] = (uint8_t)(dlt[k] + x); acc[k] = (uint8_t)(acc[k] + dlt[k]); }
+            else acc[k] = (uint8_t)(acc[k] ^ x);
+            dst[k] = acc[k];
+        }
+    }
+#endif
 }
 
 /* ============================================================================
@@ -791,7 +808,10 @@ int main(int argc, char **argv) {
     printf("===========================================================================\n");
 
     paca_jit_arena_t arena;
-    assert(paca_arena_init(&arena, 256 * 1024) == 0);
+    if (paca_arena_init(&arena, 256 * 1024) != 0) {
+        printf("ARM64 Micro-JIT not available on this platform/build; skipping JIT benchmarks.\n");
+        return 0;
+    }
     printf("MAP_JIT Arena: %zu KiB allocated, W^X APRR/SPRR supported = %s\n",
            arena.capacity / 1024, arena.wx_protect_supported ? "YES" : "NO");
 
