@@ -1,77 +1,61 @@
 # PACA — Parallel Algebraic Compression Architecture
 
-**PACA v3** is an open-source, general-purpose lossless compression library and ARM64 Micro-JIT codec that combines **SIMD-native algebraic transforms**, **zero-header geometry & arbitrary-stride modeling**, **multi-block flat-table phrase grammars**, **L1-resident clustered static tANS**, and an **Apple Silicon `MAP_JIT` ARM64 Micro-JIT decoder**.
+**PACA v4** is an open-source, cross-platform, general-purpose lossless compression library and ARM64 Micro-JIT codec spanning **10 unified levels (`-1` to `-10` / `--max`)** — from **3–4.8 GB/s zero-entropy ARM64 NEON (`PACA-Turbo`)** to **1.656 bpb Silesia / 1.815 bpb Enwik8 (`PACA-Ultra`)**.
 
-On single-core Apple M4 benchmarks (in-process C libraries, 100% SHA-256 bit-exact verified), **PACA v3 eliminates `xz-6` (LZMA2), every `brotli` level (`-1/-6/-11`), and `zstd-19` simultaneously from the Pareto frontier across all four arenas** — local 7-domain Train, unseen 7-domain Holdout, the official **Silesia Corpus (211.9 MB)**, and **Enwik8 (100 MB, Hutter Prize)** — with **zero hardcoded domain dictionaries**.
-
----
-
-## Official 4-Arena Benchmarks
-
-All measurements are **single-threaded, in-process memory-to-memory** via [`arena/bench.py`](arena/bench.py) directly calling native C shared libraries (`libpaca`, `libzstd`, `liblz4`, `libbrotli`, `liblzma`) with mandatory SHA-256 round-trip verification on every file.
-
-> **Transparency & Clock Note:** All PACA v3 and baseline numbers below were measured on Apple M4 (`arm64`, macOS, `-O3 -mcpu=native`) on battery power (`~2.07 GHz`, matching the baseline clock regime where live `zstd-19 = 966.7 MB/s` vs `967.6 MB/s` saved baseline). On AC power (`~4.4 GHz` P-core turbo), throughput scales ~1.9–2.1× higher. Anyone can reproduce every number locally with one command (`bash scripts/reproduce_benchmarks.sh --all`).
-
-### Aggregate Scoreboard (Ratio, Encode MB/s, Decode MB/s)
-
-| Arena (Size) | **`paca -9`** *(bpb · enc · dec)* | **`paca -6`** *(bpb · enc · dec)* | **`xz -6`** *(bpb · enc · dec)* | **`zstd -19`** *(bpb · enc · dec)* | **`brotli`** *(bpb · enc · dec)* | Pareto Result |
-|---|---:|---:|---:|---:|---:|---|
-| **Official Enwik8** *(100.0 MB)* | **`1.993`** · **`1.6`** · **`364 MB/s`** | `2.434` · `26.0` · `546 MB/s` | `2.110` · `0.7` · `41 MB/s` | `2.155` · `1.1` · `279 MB/s` | `2.480` · `21.4` · `219 MB/s` *(L6)* | **Sub-2.00 bpb!** Beats `xz-6` (**9.0× dec**, **2.3× enc**) & `zstd-19` (**1.3× dec**, **1.5× enc**) |
-| **Official Silesia** *(211.9 MB, 12 files)* | **`1.845`** · **`2.4`** · **`620 MB/s`** | `2.013` · `14.2` · `729 MB/s` | `1.858` · `1.0` · `45 MB/s` | `1.996` · `1.5` · `613 MB/s` | `2.206` · `21.2` · `289 MB/s` *(L6)* | **#1 ratio & #1 Family HV (`2.242`)!** Beats `xz-6` (**13.8× dec**, **2.4× enc**) & `zstd-19` |
-| **Local Train** *(14.6 MB, 7 domains)* | **`1.884`** · **`4.3`** · **`682 MB/s`** | `1.941` · `14.6` · `811 MB/s` | `2.106` · `2.4` · `59 MB/s` | `2.226` · `2.4` · `968 MB/s` | `2.107` · `0.4` · `198 MB/s` *(L11)* | **100% Sweep** — only `paca` (`-9/-6/-3`) & `lz4` survive |
-| **Blind Holdout** *(14.9 MB, 7 domains)* | **`1.961`** · **`4.5`** · **`645 MB/s`** | `2.008` · `12.3` · `759 MB/s` | `2.183` · `2.8` · `58 MB/s` | `2.320` · `2.0` · `905 MB/s` | `2.193` · `0.5` · `232 MB/s` *(L11)* | **100% Sweep** — only `paca` (`-9/-6/-3`) & `lz4` survive (**0/7** false triggers) |
-
-### Full 12-File Silesia Breakdown (`bpb / decode MB/s`)
-
-`paca -9` achieves the **lowest bpb of any tested codec (beating `xz -6`!) on 8 of 12 Silesia files** while decoding **7–141× faster**:
-
-| File | Size (KiB) | **`paca -9`** | `paca -6` | `xz -6` | `zstd -19` | `lz4` |
-|---|---:|---:|---:|---:|---:|---:|
-| `dickens` | 9,954 | **2.11 / 429** | 2.37 / 621 | 2.22 / 50 | 2.24 / 819 | 5.03 / 2306 |
-| `mozilla` | 50,020 | 2.47 / 552 | 2.69 / 600 | **2.11 / 53** | 2.35 / 599 | 4.12 / 2875 |
-| `mr` | 9,737 | **1.78 / 771** | 1.79 / 653 | 2.21 / 49 | 2.49 / 518 | 4.35 / 2813 |
-| `nci` | 32,767 | **0.38 / 2499** | 0.45 / 2005 | 0.42 / 173 | 0.40 / 1973 | 1.29 / 3861 |
-| `ooffice` | 6,008 | **2.91 / 328** | 3.27 / 345 | 3.16 / 29 | 3.37 / 384 | 5.64 / 2765 |
-| `osdb` | 9,849 | 2.34 / 305 | 2.59 / 505 | **2.26 / 19** | 2.46 / 333 | 4.16 / 2723 |
-| `reymont` | 6,472 | **1.44 / 635** | 1.59 / 900 | 1.59 / 48 | 1.63 / 913 | 3.81 / 2031 |
-| `samba` | 21,100 | 1.51 / 651 | 1.63 / 736 | **1.40 / 43** | 1.44 / 1074 | 2.83 / 3013 |
-| `sao` | 7,082 | **4.20 / 1270** | 4.24 / 1143 | 4.87 / 9 | 5.52 / 166 | 7.49 / 4456 |
-| `webster` | 40,487 | **1.59 / 516** | 1.82 / 733 | 1.67 / 72 | 1.67 / 609 | 3.85 / 2421 |
-| `x-ray` | 8,276 | **3.41 / 716** | 3.49 / 555 | 4.24 / 25 | 4.84 / 364 | 7.91 / 11131 |
-| `xml` | 5,220 | 0.69 / 990 | 0.73 / 1213 | **0.68 / 149** | 0.68 / 2079 | 1.76 / 3258 |
-| **TOTAL** | **206,974** | **1.845 / 620** | **2.013 / 729** | **1.858 / 45** | **1.996 / 613** | **3.786 / 2944** |
-
-Full raw JSON & reports: [`codec/PACA_V3_REPORT.md`](codec/PACA_V3_REPORT.md), [`codec/silesia_v3_results.json`](codec/silesia_v3_results.json), [`codec/enwik8_v3_results.json`](codec/enwik8_v3_results.json), [`codec/arena_v3_results.json`](codec/arena_v3_results.json).
+In live back-to-back single-core benchmarks (in-process C libraries, same CPU clock regime, 100% SHA-256 bit-exact verified), **PACA v4 achieves a 100% Total Pareto Sweep — eliminating `lz4`, every `zstd` level (`-1/-3/-9/-19`), every `brotli` level (`-1/-6/-11`), and every `xz` level (`-1/-6`) from the Pareto frontier across ALL FOUR official arenas (0 external survivors anywhere)** — with **zero hardcoded domain dictionaries**.
 
 ---
 
-## Core Architecture & Novel Math
+## Official 4-Arena Live Back-to-Back Scoreboard
 
-PACA breaks the classical serial entropy / exact-LZ77 wall through six composable, hardware-native primitives:
+All measurements are **single-threaded, in-process memory-to-memory** via [`arena/bench.py`](arena/bench.py) directly calling native C shared libraries (`libpaca`, `liblz4 1.11.1`, `libzstd 1.5.7`, `libbrotli 1.2.1`, `liblzma 5.8.4`) back-to-back in the same thermal/clock regime on Apple M4, with mandatory SHA-256 round-trip verification on every file.
 
-1. **ARM64 Micro-JIT Static tANS (`compiler/`, `codec/paca_tans.c`):**
-   - Compiles specialized 8-way interleaved static tANS decoders directly into `MAP_JIT` executable memory in **<1 µs**, eliminating Clang `-O3`'s `cbnz` de-branchless trap (**4.4×** faster than naive branchless C) and avoiding Apple Silicon's 16 KiB/way L1D set-aliasing conflict (**+32%**).
-   - Packs `next_base_with_cl = (cmap[sym] << table_log) | base` inside each 32-bit tANS entry so 16–64 cluster Order-1 / Order-1.5 decodes at **1.55 cycles/byte** (`~1.5–2.8 GB/s`).
-2. **Multi-Block Shared `Gram1024`/`Gram2048` + Wide-Window Token LZ (`codec/paca_transforms.c`, `paca_mf.c`, `paca_lz.c`):**
-   - Learns a block/file-local 1024–2048 phrase grammar (no hardcoded static dictionary) with 16-byte flat-table NEON expansion (`3.3–5.6 GB/s`), paired with `Exact-Hash2`, 32M-token window (`64 MiB`), 64B rolling-hash LDM, `DCache-10` repeat offsets, 2-pass SoA Viterbi DP, and inline `prev_SYM` joint L1D tANS.
-   - Branchless NEON 16-byte overlapping LZ match-copy (`LDR Q`/`STR Q` + `kRepeatTbl` `vqtbl1q_u8` repeat shuffle) runs at **3.6–5.9 GB/s**.
-3. **Zero-Header 2D Grid/Image Codec (`codec/paca_img2d.c`):**
-   - Auto-detects 8-bit / 16-bit LE/BE 2D geometry (`~5 µs` early-exit, `0/7` false triggers) and applies 8-band parallel NEON `AVG_WNE` / `MED` / `DAMP_MED` / Kogge-Stone `SUB_UP` + `Log76Act` Micro-JIT tANS (`silesia/mr`: **1.78 bpb @ 771 MB/s**, `silesia/x-ray`: **3.41 bpb @ 716 MB/s**).
-4. **Guarded Arbitrary-Stride Record Algebra + Value Dictionary (`codec/paca_struct.c`):**
-   - Auto-detects arbitrary record widths `W ∈ [2..64]` (`<38 µs` NEON autocorrelation, e.g. 28-byte structs in `silesia/sao`), partitions fields via 1D DP (`W16/32/64` carry-free deltas, `F64/F32_ORD_UD1`, 2-level L1D `VAL_DICT`), and codes planes with MSB→LSB external-context tANS (**4.20 bpb @ 1,270 MB/s** on `sao` — **141× faster** than `xz-6`!).
-5. **IEEE-754 Sparse Tensor Codec (`codec/paca_tensor.c`):**
-   - Auto-detects FP32/BF16 weights and smooth 2D float fields via exponent-concentration + LZ-hit-rate probe; applies sparse zero-mask + `ROTL1` + NEON Vertical-Affine (`2·f[r-1,c] - f[r-2,c]`, **5.7–13.7 GB/s** inverse) with zero LZ77 (**5.11 / 5.22 bpb** vs `xz-6` `6.13 / 6.23`).
-6. **Zero-Schema Keyed-Columnar CSV + ARM64/x86 BCJ (`codec/paca_columnar.c`, `paca_transforms.c`):**
-   - Reversible delimiter-columnar split with relational keyed delta (`val[r] - last_val[key[r]]`) cuts unseen financial orderbook CSVs in half vs `xz-6` (**0.75 vs 1.46 bpb**); Global-PC ARM64 `BL+B+ADRP` and x86-64 `E8/E9` BCJ run at >5 GB/s NEON.
+### Executive Summary — 0 External Survivors Across All 4 Arenas
+
+| Official Arena (Size) | External Survivors | Surviving Pareto Frontier | PACA Family HV vs Runner-Up (`zstd`) | Multi-Point Score vs `zstd` |
+|---|:---:|---|---:|---:|
+| **Official Silesia** *(211.94 MB, 12 files)* | **0 / 9** | `paca-v4-10`, `-9`, `-8`, `-1` | **`2.6364`** vs `2.2350` | **`72.33%`** vs `56.28%` |
+| **Official Enwik8** *(100.00 MB, Hutter Prize)* | **0 / 9** | `paca-v4-10`, `-9`, `-8`, `-6`, `-3`, `-1` | **`2.4847`** vs `2.1223` | **`67.84%`** vs `54.80%` |
+| **Local Train** *(14.62 MB, 7 domains)* | **0 / 10** | `paca-v4-10`, `-9`, `-8`, `-1` | **`2.7091`** vs `2.1694` | **`71.52%`** vs `54.13%` |
+| **Blind Holdout** *(14.92 MB, 7 unseen domains)* | **0 / 10** | `paca-v4-10`, `-9`, `-8`, `-1` | **`2.6354`** vs `2.1254` | **`70.22%`** vs `53.25%` |
+
+### Tier-by-Tier Knockouts (Live Back-to-Back, `bpb @ decode MB/s`)
+
+| Arena | **`paca -10`** *(Archival)* | **`paca -9`** *(Fast Archival)* | **`xz -6`** | **`paca -8`** *(Fast-DP)* | **`zstd -19`** | **`paca -1`** *(Turbo + CRC32C)* | **`lz4`** *(no CRC)* |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Silesia** *(212 MB)* | **`1.656`** @ `51 MB/s` *(−10.9%)* | **`1.845`** @ `653 MB/s` *(9.2× `xz`)* | `1.858` @ `71` | **`1.922`** @ `1,142 MB/s` *(1.34×)* | `1.997` @ `851` | **`3.510`** @ `3,132 MB/s` *(1.07×)* | `3.786` @ `2,922` |
+| **Enwik8** *(100 MB)* | **`1.815`** @ `30 MB/s` *(−14.0%)* | **`1.993`** @ `359 MB/s` *(5.1× `xz`)* | `2.110` @ `71` | **`2.1545`** @ `830 MB/s` *(1.16×)* | `2.1550` @ `714` | **`4.152`** @ `2,842 MB/s` *(1.15×)* | `4.558` @ `2,466` |
+| **Train** *(14.6 MB)* | **`1.856`** @ `101 MB/s` *(−11.9%)* | **`1.884`** @ `703 MB/s` *(11.5× `xz`)* | `2.106` @ `61` | **`1.944`** @ `1,333 MB/s` *(1.36×)* | `2.226` @ `983` | **`3.490`** @ `4,832 MB/s` *(1.60×)* | `3.675` @ `3,029` |
+| **Holdout** *(14.9 MB)* | **`1.941`** @ `94 MB/s` *(−11.1%)* | **`1.961`** @ `635 MB/s` *(10.9× `xz`)* | `2.183` @ `58` | **`2.037`** @ `1,329 MB/s` *(1.42×)* | `2.320` @ `937` | **`3.669`** @ `4,291 MB/s` *(1.35×)* | `3.819` @ `3,178` |
+
+* **Mid-tier (`-3`/`-6`) also eliminates `zstd-1`, `zstd-3`, `zstd-9`, `brotli-6`, and `xz-1`:** e.g., Silesia `paca -6` = `2.091 bpb @ 1,058 MB/s` vs `zstd-9` `2.230 @ 955 MB/s`; Enwik8 `paca -6` = `2.445 bpb @ 843 MB/s` & `paca -3` = `2.705 @ 943 MB/s` vs `zstd-9` `2.486 @ 762 MB/s`.
+* **`paca -1` (`PACA-Turbo`) beats `liblz4` in BOTH size and decode speed even with always-on 4-way hardware CRC32C** (while `liblz4` performs no CRC).
+* **Silesia 12-file breakdown (`paca -10` beats `xz -6` on 10 of 12 files):** `dickens` **1.910** (vs `2.223`), `mr` **1.779** (`2.207`), `nci` **0.310** (`0.424`), `ooffice` **2.853** (`3.156`), `osdb` **1.852** (`2.261`), `reymont` **1.277** (`1.590`), `sao` **4.200** (`4.871`), `webster` **1.355** (`1.665`), `x-ray` **3.411** (`4.239`), `xml` **0.673** (`0.678`); `mozilla` `2.120` (vs `2.109`), `samba` `1.434` (vs `1.402`).
+
+Full tables & raw JSONs: [`codec/PACA_V4_REPORT.md`](codec/PACA_V4_REPORT.md), [`codec/silesia_v4_results.json`](codec/silesia_v4_results.json), [`codec/enwik8_v4_results.json`](codec/enwik8_v4_results.json), [`codec/arena_v4_results.json`](codec/arena_v4_results.json).
 
 ---
 
-## Quick Start & Installation
+## Unified PACA v4 Architecture (Levels `-1` .. `-10`)
 
-> **Platform Support:** PACA builds and runs across **macOS (ARM64 & x86-64)**, **Linux (ARM64 & x86-64)**, and **Windows (x86-64 MSVC & MinGW)** with **100% bit-exact cross-architecture bitstream interoperability** (verified across ARM64 NEON+JIT ↔ x86-64 SSE4.2 ↔ Portable C11):
-> - **macOS ARM64 (Apple Silicon M1–M4):** Full NEON + `MAP_JIT` ARM64 Micro-JIT + ARMv8 4-way CRC32C
-> - **Linux ARM64 (`aarch64`):** Full NEON + POSIX `mmap`/`mprotect` ARM64 Micro-JIT + ARMv8 4-way CRC32C
-> - **Linux / macOS / Windows x86-64 & Portable C11:** Portable C11 SIMD-free fallback + x86-64 SSE4.2 4-way hardware CRC32C (or slicing-by-8 C11 fallback) + Windows `paca.dll` export support.
+Every level produces a framed, CRC32C-verified PACA bitstream decoded automatically by `paca d` / `paca_decompress(...)`:
+
+| Levels | Engine Tier | Core Techniques & Modules |
+|---|---|---|
+| **`-1`** | **PACA-Turbo** | Zero-entropy decoupled `PTB5` format + hand-scheduled 25-insn/seq ARM64 NEON assembly ([`paca_turbo_arm64.S`](codec/paca_turbo_arm64.S)) + portable C11 fallback ([`paca_turbo.c`](codec/paca_turbo.c)) + always-on 4-way HW CRC32C |
+| **`-2..-6`** | **PACA-Fast** | Register-fused 4-way `(LL+ML+OF)` tANS + inline extra-bits ARM64 `MAP_JIT` decoder ([`paca_fast_jit.c`](codec/paca_fast_jit.c), `6.65 cyc/seq`) + 16-way NEON `RowH4` ([`paca_fast_mf.c`](codec/paca_fast_mf.c)) + branchless 4-rep MTF + NEON 16B copy ([`paca_fast_lz.c`](codec/paca_fast_lz.c)) |
+| **`-8`** | **PACA-Fast-DP** | 16 MiB BT4 + 64 MiB LDM + 2-pass Viterbi DP emitting directly into the `PF_BLK_FAST_LZ` Micro-JIT bitstream (`1.1–1.3 GB/s` decode, beats `zstd-19` everywhere) |
+| **`-7`, `-9`** | **PACA v3 Archival** | Multi-block shared `Gram2048` (`3.3–5.6 GB/s` NEON) + inline `prev_SYM` / 64-cluster `O1.5` static L1D tANS + Zero-Header 2D NEON predictor ([`paca_img2d.c`](codec/paca_img2d.c)) + Guarded Arbitrary-Stride + `VAL_DICT` ([`paca_struct.c`](codec/paca_struct.c)) + IEEE-754 Sparse Tensor ([`paca_tensor.c`](codec/paca_tensor.c)) + Zero-Schema Keyed-Columnar CSV ([`paca_columnar.c`](codec/paca_columnar.c)) + ARM64/x86 BCJ |
+| **`-10` / `--max`** | **PACA-Ultra** | Automatic per-file R-D competition across: **PACA-BWT** ([`paca_ultra_bwt.c`](codec/paca_ultra_bwt.c): 100%-learned XWRT + reversed SA-IS BWT + 16-chain parallel LF + 8-slice binary-S3 rANS), **PACA-Ultra-LZ** ([`paca_ultra_lz.c`](codec/paca_ultra_lz.c): 64 MiB BT4 + `matchByte` `PB4`/`PB8` + exact-bijective x86 `E8/E9+0F8x` & DEC Alpha COFF + 2-pass DP), and **PACA v3-9** |
+
+---
+
+## Quick Start & Cross-Platform Support
+
+> **Platform Support:** PACA builds with **0 warnings** across **macOS (ARM64 & x86-64)**, **Linux (ARM64 & x86-64)**, and **Windows (x86-64 MSVC & MinGW)** with **100% bit-exact cross-architecture bitstream interoperability** (verified **217/217** across ARM64 NEON+JIT ↔ x86-64 SSE4.2 live via Rosetta 2 ↔ Portable C11 across all levels `-1..-10`):
+> - **macOS ARM64 (Apple Silicon M1–M4):** Full NEON + `MAP_JIT` ARM64 Micro-JIT + ARM64 Turbo ASM + ARMv8 4-way CRC32C
+> - **Linux ARM64 (`aarch64`):** Full NEON + POSIX `mmap`/`mprotect` ARM64 Micro-JIT + ELF ARM64 Turbo ASM + ARMv8 4-way CRC32C
+> - **Linux / macOS / Windows x86-64 & Portable C11:** Clean portable C11 fallbacks + x86-64 SSE4.2 4-way hardware CRC32C (or slicing-by-8 C11 fallback) + Windows `paca.dll` export support.
 >
 > Verified automatically on every push via [GitHub Actions CI](.github/workflows/ci.yml) (`macos-14`, `ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`).
 
@@ -80,11 +64,11 @@ PACA breaks the classical serial entropy / exact-LZ77 wall through six composabl
 ```bash
 git clone https://github.com/runablehq/paca.git
 cd paca
-make -j          # builds compiler/libpaca_jit.a, codec/libpaca.dylib (or .so), and codec/paca
+make -j          # builds compiler/libpaca_jit.a, codec/libpaca.{dylib,so}, and codec/paca
 make test        # runs C CLI, C++17, Python, Rust (and Go if installed) binding tests
 ```
 
-Or with **CMake**:
+Or with **CMake** (macOS / Linux / Windows MSVC):
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -92,7 +76,7 @@ cmake --build build -j
 sudo cmake --install build
 ```
 
-Or install system-wide via `make` (installs `bin/paca`, `lib/libpaca.{dylib,so}`, `include/paca.h`, `include/paca.hpp`, and `lib/pkgconfig/paca.pc`):
+Or install system-wide via `make` (`bin/paca`, `lib/libpaca.{dylib,so}`, `include/paca.h`, `include/paca.hpp`, `lib/pkgconfig/paca.pc`):
 
 ```bash
 sudo make install PREFIX=/usr/local
@@ -105,8 +89,11 @@ sudo make install PREFIX=/usr/local
 ### CLI
 
 ```bash
-./codec/paca -9 c input.bin output.paca   # levels -1 (fast) to -9 (max ratio, default)
-./codec/paca d output.paca restored.bin   # bit-exact CRC32-verified decompression
+./codec/paca -1 c input.bin fast.paca       # PACA-Turbo (beats LZ4)
+./codec/paca -8 c input.bin balanced.paca   # PACA-Fast-DP (beats zstd-19 @ >1 GB/s)
+./codec/paca -9 c input.bin archive.paca    # PACA v3 Archival (default, beats xz-6 @ 5-11x dec)
+./codec/paca --max c input.bin ultra.paca   # PACA-Ultra (-10, -11% to -14% vs xz-6)
+./codec/paca d ultra.paca restored.bin      # auto-detects any level, CRC32C verified
 ```
 
 ### C (`codec/paca.h` / `-lpaca`)
@@ -116,7 +103,7 @@ sudo make install PREFIX=/usr/local
 
 size_t bound = paca_max_compressed_size(src_len);
 uint8_t *comp = malloc(bound);
-size_t comp_len = paca_compress(src, src_len, comp, bound, 9);
+size_t comp_len = paca_compress(src, src_len, comp, bound, 9); // level 1..10
 
 size_t orig_len = paca_decompressed_size(comp, comp_len);
 uint8_t *out = malloc(orig_len);
@@ -133,35 +120,35 @@ cc app.c $(pkg-config --cflags --libs paca) -o app
 ```cpp
 #include "paca.hpp"
 
-auto compressed = paca::compress("Hello from PACA v3!", 9);
+auto compressed = paca::compress("Hello from PACA v4!", 9); // levels 1..10
 auto restored   = paca::decompress(compressed);
 ```
 
 ### Python (Zero-Dependency `ctypes` — `bindings/python/`)
 
 ```bash
-pip install ./bindings/python   # or PYTHONPATH=bindings/python python3 ...
+pip install ./bindings/python
 ```
 
 ```python
 import paca
 
-compressed = paca.compress(b"Hello from PACA v3!" * 1000, level=9)
+compressed = paca.compress(b"Hello from PACA v4!" * 1000, level=9)
 restored   = paca.decompress(compressed)
-assert restored == b"Hello from PACA v3!" * 1000
+assert restored == b"Hello from PACA v4!" * 1000
 ```
 
 ### Rust (`bindings/rust/`)
 
 ```rust
-let compressed = paca::compress(b"Hello from PACA v3!", 9)?;
+let compressed = paca::compress(b"Hello from PACA v4!", 9)?;
 let restored   = paca::decompress(&compressed)?;
 ```
 
 ### Go (`bindings/go/`)
 
 ```go
-compressed, err := paca.Compress([]byte("Hello from PACA v3!"), 9)
+compressed, err := paca.Compress([]byte("Hello from PACA v4!"), 9)
 restored, err   := paca.Decompress(compressed)
 ```
 
@@ -169,34 +156,25 @@ restored, err   := paca.Decompress(compressed)
 
 ## Independent Verification & Benchmark Reproduction
 
-Every integrity and performance claim in this repository can be verified independently on your own machine:
-
-### 1. Full Correctness, Edge-Case, Fuzz & Corruption Oracle (**692+ checks**)
+### 1. Full Correctness, Edge-Case, Fuzz & Corruption Oracle (**942+ checks**)
 
 ```bash
 bash scripts/verify_all.sh
 ```
 
-This builds `compiler/` + `codec/` from scratch, verifies bit-exact SHA-256 round-trip across levels `-1`, `-3`, `-6`, and `-9` on:
+Builds from scratch and verifies bit-exact SHA-256 round-trip across levels `-1`, `-3`, `-6`, `-8`, `-9`, and `-10` on:
 - All 17 adversarial edge vectors (`0 B`, `1 B`, `2 B`, `17 B`, `64 KiB ± 1`, all-zeros, all-`0xFF`, cryptographic incompressible random, alternating patterns, 2 MiB single-byte run)
-- 32 seeded differential fuzz workloads across 6 entropy regimes
-- 110 truncated, bit-flipped, and header-corrupted stream attacks per level (must reject cleanly with zero crashes, leaks, or OOB reads)
-- All C++, Python, Rust, and Go binding suites.
+- Seeded differential fuzzing across 6 entropy regimes
+- 110 truncated, bit-flipped, and header-corrupted stream attacks per level (zero crashes, leaks, or OOB reads)
+- All C++17, Python, Rust, and Go binding suites.
 
 ### 2. Reproduce All 4 Benchmark Arenas Head-to-Head
 
 ```bash
-# Quick local 7-domain train + holdout reproduction
-bash scripts/reproduce_benchmarks.sh --local
-
-# Download official Silesia (212 MB) + Enwik8 (100 MB) and benchmark head-to-head
-bash scripts/reproduce_benchmarks.sh --silesia --enwik8
-
-# Everything (local + Silesia + Enwik8)
-bash scripts/reproduce_benchmarks.sh --all
+bash scripts/reproduce_benchmarks.sh --local               # 7-domain train + holdout
+bash scripts/reproduce_benchmarks.sh --silesia --enwik8    # official Silesia (212 MB) + Enwik8 (100 MB)
+bash scripts/reproduce_benchmarks.sh --all                 # all 4 arenas
 ```
-
-*(Uses locally installed `libzstd`, `liblz4`, `libbrotli`, `liblzma` in-process, or automatically falls back to CLI binaries if shared libraries are absent.)*
 
 ---
 
@@ -204,15 +182,19 @@ bash scripts/reproduce_benchmarks.sh --all
 
 ```text
 paca/
-├── codec/          # Production PACA v3 C11 + NEON + Micro-JIT codec (paca CLI & libpaca)
-├── compiler/       # Decompression Graph IR + Apple Silicon ARM64 Micro-JIT Stencil Compiler
-├── bindings/       # First-class bindings: C++17 (cpp/), Python (python/), Rust (rust/), Go (go/)
-├── scripts/        # One-command verify_all.sh & reproduce_benchmarks.sh
-├── arena/          # In-process C-library Pareto benchmark harness & saved baselines
-├── corpora/        # Reproducible 7-domain corpus builder + Silesia/Enwik8 fetcher
-├── hillclimb/      # Autonomous 3D MAP-Elites Pareto archive, overfit guard & fuzz verifier
-├── encoder_lab/    # Persistent cross-block BT4 + 128B NEON SwissTable match-finder lab
-├── jit_lab/        # Apple M4 MAP_JIT, Copy-and-Patch & SIMD rANS micro-architecture lab
+├── codec/                   # Unified PACA v4 C11 + NEON + ARM64 Micro-JIT codec (paca CLI & libpaca)
+├── compiler/                # Decompression Graph IR + ARM64 Micro-JIT Stencil Compiler (macOS & Linux)
+├── bindings/                # First-class bindings: C++17 (cpp/), Python (python/), Rust (rust/), Go (go/)
+├── scripts/                 # One-command verify_all.sh & reproduce_benchmarks.sh
+├── .github/workflows/       # 4-platform CI (macOS ARM64, Linux x86-64, Linux ARM64, Windows MSVC)
+├── arena/                   # In-process C-library Pareto benchmark harness & baselines
+├── corpora/                 # Reproducible 7-domain corpus builder + Silesia/Enwik8 fetcher
+├── hillclimb/               # Autonomous 3D MAP-Elites Pareto archive, overfit guard & fuzz verifier
+├── turbo_lab/               # PACA-Turbo zero-entropy 25-insn/seq ARM64 NEON lab (LZ4 killer)
+├── speed_lab/               # PACA-Fast register-fused 4-way tANS MAP_JIT lab (zstd-9/1 killer)
+├── ultra_lab/               # PACA-Ultra BWT + Ultra-LZ + NEON Logistic CM archival lab
+├── encoder_lab/             # Persistent cross-block BT4 + 128B NEON SwissTable match-finder lab
+├── jit_lab/                 # Apple M4 MAP_JIT, Copy-and-Patch & SIMD rANS micro-architecture lab
 └── math_lab{,_v2,_v3,_v4}/  # Progressive mathematical discovery labs & empirical proofs
 ```
 

@@ -15,11 +15,11 @@
 static void print_usage(FILE *f) {
     fprintf(f,
             "Usage:\n"
-            "  paca [-1..-9] c <input_path> <output_path>   Compress (default: -9)\n"
-            "  paca c [-1..-9] <input_path> <output_path>\n"
-            "  paca d <input_path> <output_path>            Decompress\n"
-            "  paca [-1..-9] c                              Stdio compress (stdin -> stdout)\n"
-            "  paca d                                       Stdio decompress (stdin -> stdout)\n");
+            "  paca [-1..-10|--max] c <input_path> <output_path>   Compress (default: -9)\n"
+            "  paca c [-1..-10|--max] <input_path> <output_path>\n"
+            "  paca d <input_path> <output_path>                   Decompress\n"
+            "  paca [-1..-10|--max] c                              Stdio compress (stdin -> stdout)\n"
+            "  paca d                                              Stdio decompress (stdin -> stdout)\n");
 }
 
 static uint8_t *read_all_stream(FILE *fp, size_t *out_len) {
@@ -133,6 +133,8 @@ int main(int argc, char **argv) {
         const char *arg = argv[i];
         if (arg[0] == '-' && arg[1] >= '1' && arg[1] <= '9' && arg[2] == '\0') {
             level = arg[1] - '0';
+        } else if (strcmp(arg, "-10") == 0 || strcmp(arg, "--max") == 0 || strcmp(arg, "-max") == 0) {
+            level = 10;
         } else if (strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) {
             print_usage(stdout);
             return 0;

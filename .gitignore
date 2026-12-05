@@ -20,6 +20,16 @@ compiler/bench_jit
 encoder_lab/bench_mf
 jit_lab/microjit_test
 jit_lab/rans_bench
+turbo_lab/paca_turbo
+speed_lab/paca_fast
+speed_lab/test_jit
+ultra_lab/diag_lz
+ultra_lab/frontier_*
+ultra_lab/test_*
+!ultra_lab/*.c
+!ultra_lab/*.h
+!ultra_lab/*.md
+!ultra_lab/*.txt
 math_lab/exp_*
 math_lab/bench_*
 math_lab/verify_*

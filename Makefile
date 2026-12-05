@@ -1,7 +1,7 @@
 # PACA Top-Level Build, Test, Verification & Install System
 PREFIX       ?= /usr/local
 DESTDIR      ?=
-PACA_VERSION := 3.0.0
+PACA_VERSION := 4.0.0
 PORTABLE     ?= 0
 
 UNAME_S := $(shell uname -s)
@@ -51,15 +51,26 @@ compiler:
 
 ifeq ($(UNAME_S),Darwin)
 codec: compiler
-	$(MAKE) -C codec all CC="$(CC)" CPU_FLAGS="$(CPU_FLAGS)"
+	$(MAKE) -C codec all CC="$(CC)" CPU_FLAGS="$(CPU_FLAGS)" PORTABLE="$(PORTABLE)"
 else
 CODEC_CORE_SRCS := $(filter-out codec/paca_cli.c,$(wildcard codec/*.c))
 CODEC_CORE_OBJS := $(CODEC_CORE_SRCS:.c=.o)
+ifeq ($(PORTABLE),0)
+  ifneq ($(filter arm64 aarch64 ARM64 AARCH64,$(UNAME_M)),)
+    CODEC_CORE_OBJS += codec/paca_turbo_arm64.o
+  endif
+endif
 CODEC_HDRS      := $(wildcard codec/*.h) $(wildcard compiler/*.h)
 CODEC_CFLAGS    := -O3 $(CPU_FLAGS) -std=gnu11 -Wall -Wextra -Wshadow -fPIC -Icompiler -Icodec
+ifeq ($(PORTABLE),1)
+  CODEC_CFLAGS  += -DPACA_PORTABLE_C=1
+endif
 CODEC_LDFLAGS   := compiler/libpaca_jit.a -lm -pthread
 
 codec/%.o: codec/%.c $(CODEC_HDRS)
+	$(CC) $(CODEC_CFLAGS) -c $< -o $@
+
+codec/paca_turbo_arm64.o: codec/paca_turbo_arm64.S
 	$(CC) $(CODEC_CFLAGS) -c $< -o $@
 
 $(SHLIB_FILE): $(CODEC_CORE_OBJS) | compiler

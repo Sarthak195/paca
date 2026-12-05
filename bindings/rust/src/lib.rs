@@ -3,7 +3,7 @@
 use std::fmt;
 
 pub const MIN_LEVEL: i32 = 1;
-pub const MAX_LEVEL: i32 = 9;
+pub const MAX_LEVEL: i32 = 10;
 pub const DEFAULT_LEVEL: i32 = 9;
 
 const PACA_ERROR: usize = usize::MAX;
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn roundtrip_empty() {
-        for lvl in [1, 3, 6, 9] {
+        for lvl in [1, 3, 6, 8, 9, 10] {
             let comp = compress(&[], lvl).expect("compress empty");
             assert!(!comp.is_empty());
             assert_eq!(decompressed_size(&comp).unwrap(), 0);
@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn rejects_invalid_level() {
         assert_eq!(compress(b"abc", 0), Err(PacaError::InvalidLevel(0)));
-        assert_eq!(compress(b"abc", 10), Err(PacaError::InvalidLevel(10)));
+        assert_eq!(compress(b"abc", 11), Err(PacaError::InvalidLevel(11)));
     }
 
     #[test]

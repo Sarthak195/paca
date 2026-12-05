@@ -1,5 +1,6 @@
 #include "paca_internal.h"
 #include "paca_mf.h"
+#include "paca_fast.h"
 
 #include <stdlib.h>
 
@@ -90,8 +91,7 @@ static void init_crc_mat4096(void) {
 
 #endif
 
-uint32_t paca_crc32c_parallel(const uint8_t *data, size_t len) {
-    uint32_t crc = 0xFFFFFFFFu;
+uint32_t paca_crc32c_update_parallel(uint32_t crc, const uint8_t *data, size_t len) {
 #if PACA_USE_ARM64_CRC32
     if (len >= 16384u) {
         init_crc_mat4096();
@@ -147,8 +147,11 @@ uint32_t paca_crc32c_parallel(const uint8_t *data, size_t len) {
         }
     }
 #endif
-    crc = paca_crc32c_hw(crc, data, len);
-    return ~crc;
+    return paca_crc32c_hw(crc, data, len);
+}
+
+uint32_t paca_crc32c_parallel(const uint8_t *data, size_t len) {
+    return ~paca_crc32c_update_parallel(0xFFFFFFFFu, data, len);
 }
 
 uint32_t paca_crc32c(const uint8_t *data, size_t len) {
@@ -310,11 +313,19 @@ static uint32_t fast_lz4_hit_pct(const uint8_t *in, size_t len) {
 size_t paca_max_compressed_size(size_t src_len) {
     size_t blk_cap = PACA_DEFAULT_BLK_SIZE;
     size_t num_blocks = (src_len == 0) ? 0 : ((src_len + blk_cap - 1) / blk_cap);
-    return PACA_HEADER_SIZE + num_blocks * 5u + src_len + 64u;
+    size_t v3_max = PACA_HEADER_SIZE + num_blocks * 5u + src_len + 128u;
+    size_t tb_max = paca_turbo_max_compressed_size(src_len);
+    return (tb_max > v3_max) ? tb_max : v3_max;
+}
+
+static inline bool is_turbo_magic(const uint8_t *src, size_t src_len) {
+    return src && src_len >= 4u &&
+           src[0] == 'P' && src[1] == 'T' && src[2] == 'B' && src[3] == '5';
 }
 
 typedef struct {
-    uint8_t  blk_log2;
+    uint8_t  version;
+    uint8_t  blk_log2; /* version 3: block log2; version 4: ultra_mode */
     uint64_t orig_size;
     uint32_t orig_crc32;
     uint32_t comp_crc32;
@@ -332,46 +343,58 @@ static bool parse_and_validate_frame(const uint8_t *src, size_t src_len, paca_fr
         src[2] != PACA_MAGIC_2 || src[3] != PACA_MAGIC_3) {
         return false;
     }
-    if (src[4] != PACA_FORMAT_VERSION) return false;
-    if (src[5] != PACA_FLAG_CRC32C)    return false;
-    uint8_t blk_log2 = src[6];
-    if (blk_log2 < PACA_MIN_BLK_LOG2 || blk_log2 > PACA_MAX_BLK_LOG2) return false;
+    uint8_t version = src[4];
+    if (version != PACA_FORMAT_VERSION && version != PACA_FORMAT_VERSION_ULTRA) return false;
+    if (src[5] != PACA_FLAG_CRC32C) return false;
+    uint8_t field6 = src[6];
     if (src[7] != 0u) return false;
 
     uint64_t orig_size  = paca_read_le64(src + 8);
     uint32_t orig_crc32 = paca_read_le32(src + 16);
     uint32_t num_blocks = paca_read_le32(src + 20);
     uint32_t comp_crc32 = paca_read_le32(src + 24);
-    size_t   blk_cap    = (size_t)1u << blk_log2;
+    size_t   blk_cap    = 0;
 
-    if (orig_size == 0) {
-        if (num_blocks != 0 || orig_crc32 != 0 || comp_crc32 != 0 || src_len != PACA_HEADER_SIZE) {
-            return false;
-        }
-    } else {
-        if (orig_size > (uint64_t)SIZE_MAX) return false;
-        uint64_t exp_blocks = (orig_size - 1u) / (uint64_t)blk_cap + 1u;
-        if (exp_blocks != (uint64_t)num_blocks) return false;
-
-        size_t table_bytes = (size_t)num_blocks * 4u;
-        if ((uint64_t)num_blocks > (uint64_t)(src_len - PACA_HEADER_SIZE) / 4u) return false;
-        size_t payload_off = PACA_HEADER_SIZE + table_bytes;
-
-        size_t sum_comp = 0;
-        for (uint32_t b = 0; b < num_blocks; b++) {
-            uint32_t csz = paca_read_le32(src + PACA_HEADER_SIZE + (size_t)b * 4u);
-            if (csz < 1u) return false;
-            if (csz > src_len - payload_off - sum_comp) return false;
-            sum_comp += csz;
-        }
-        if (payload_off + sum_comp != src_len) return false;
-
+    if (version == PACA_FORMAT_VERSION_ULTRA) {
+        if (field6 != PACA_ULTRA_MODE_BWT && field6 != PACA_ULTRA_MODE_LZ) return false;
+        if (orig_size == 0 || orig_size > (uint64_t)SIZE_MAX) return false;
+        if (num_blocks != 0u || src_len <= PACA_HEADER_SIZE) return false;
         if (paca_crc32c(src + PACA_HEADER_SIZE, src_len - PACA_HEADER_SIZE) != comp_crc32) {
             return false;
         }
+    } else {
+        if (field6 < PACA_MIN_BLK_LOG2 || field6 > PACA_MAX_BLK_LOG2) return false;
+        blk_cap = (size_t)1u << field6;
+        if (orig_size == 0) {
+            if (num_blocks != 0 || orig_crc32 != 0 || comp_crc32 != 0 || src_len != PACA_HEADER_SIZE) {
+                return false;
+            }
+        } else {
+            if (orig_size > (uint64_t)SIZE_MAX) return false;
+            uint64_t exp_blocks = (orig_size - 1u) / (uint64_t)blk_cap + 1u;
+            if (exp_blocks != (uint64_t)num_blocks) return false;
+
+            size_t table_bytes = (size_t)num_blocks * 4u;
+            if ((uint64_t)num_blocks > (uint64_t)(src_len - PACA_HEADER_SIZE) / 4u) return false;
+            size_t payload_off = PACA_HEADER_SIZE + table_bytes;
+
+            size_t sum_comp = 0;
+            for (uint32_t b = 0; b < num_blocks; b++) {
+                uint32_t csz = paca_read_le32(src + PACA_HEADER_SIZE + (size_t)b * 4u);
+                if (csz < 1u) return false;
+                if (csz > src_len - payload_off - sum_comp) return false;
+                sum_comp += csz;
+            }
+            if (payload_off + sum_comp != src_len) return false;
+
+            if (paca_crc32c(src + PACA_HEADER_SIZE, src_len - PACA_HEADER_SIZE) != comp_crc32) {
+                return false;
+            }
+        }
     }
 
-    hdr->blk_log2   = blk_log2;
+    hdr->version    = version;
+    hdr->blk_log2   = field6;
     hdr->orig_size  = orig_size;
     hdr->orig_crc32 = orig_crc32;
     hdr->comp_crc32 = comp_crc32;
@@ -381,6 +404,9 @@ static bool parse_and_validate_frame(const uint8_t *src, size_t src_len, paca_fr
 }
 
 size_t paca_decompressed_size(const uint8_t *src, size_t src_len) {
+    if (is_turbo_magic(src, src_len)) {
+        return paca_turbo_decompressed_size(src, src_len);
+    }
     paca_frame_hdr_t hdr;
     if (!parse_and_validate_frame(src, src_len, &hdr)) return PACA_ERROR;
     return (size_t)hdr.orig_size;
@@ -403,14 +429,339 @@ static bool ensure_enc_reuse_bufs(void) {
 }
 
 /* ============================================================================
- * Public API: Compress (PACA v2 Multi-Domain + 16 MiB Window + Gram512 + paca_mf)
+ * Fast Mid-Tier Encoder (Levels 2..6: PF_BLK_FAST_LZ + Specialized Modes)
  * ============================================================================ */
 
-size_t paca_compress(const uint8_t *src, size_t src_len,
-                     uint8_t *dst, size_t dst_cap, int level) {
-    if (!dst || (!src && src_len > 0)) return 0;
-    if (level < PACA_MIN_LEVEL) level = PACA_MIN_LEVEL;
-    if (level > PACA_MAX_LEVEL) level = PACA_MAX_LEVEL;
+static PACA_THREAD_LOCAL pf_mf_ctx_t *g_tls_pf_mf_id  = NULL;
+static PACA_THREAD_LOCAL pf_mf_ctx_t *g_tls_pf_mf_bcj = NULL;
+static PACA_THREAD_LOCAL pf_reuse_t  *g_tls_pf_cur    = NULL;
+static PACA_THREAD_LOCAL pf_reuse_t  *g_tls_pf_try    = NULL;
+static PACA_THREAD_LOCAL pf_reuse_t  *g_tls_pf_win    = NULL;
+
+static bool ensure_pf_enc_tls(int level) {
+    if (!g_tls_pf_cur)   g_tls_pf_cur   = (pf_reuse_t *)calloc(1, sizeof(pf_reuse_t));
+    if (!g_tls_pf_try)   g_tls_pf_try   = (pf_reuse_t *)calloc(1, sizeof(pf_reuse_t));
+    if (!g_tls_pf_win)   g_tls_pf_win   = (pf_reuse_t *)calloc(1, sizeof(pf_reuse_t));
+    if (level <= 6 && !g_tls_pf_mf_id) g_tls_pf_mf_id = pf_mf_create(level, 16u * 1024u * 1024u);
+    return g_tls_pf_cur && g_tls_pf_try && g_tls_pf_win && (level > 6 || g_tls_pf_mf_id);
+}
+
+static size_t paca_compress_fast(const uint8_t *src, size_t src_len,
+                                 uint8_t *dst, size_t dst_cap, int level) {
+    bool use_dp = (level >= 8);
+    uint8_t blk_log2 = PACA_DEFAULT_BLK_LOG2;
+    if (use_dp && src_len >= 4u * 1024u * 1024u) {
+        bool is_tar = (src_len >= 512u && memcmp(src + 257, "ustar", 5) == 0);
+        blk_log2 = is_tar ? 19u : 20u; /* 1 MiB on homogeneous, 512 KiB on heterogeneous tar */
+    } else if (level >= 6 && src_len >= 2u * 1024u * 1024u) {
+        blk_log2 = 19u;
+    }
+    size_t  blk_cap  = (size_t)1u << blk_log2;
+
+    if (src_len == 0u) {
+        if (dst_cap < PACA_HEADER_SIZE) return 0;
+        dst[0] = PACA_MAGIC_0; dst[1] = PACA_MAGIC_1;
+        dst[2] = PACA_MAGIC_2; dst[3] = PACA_MAGIC_3;
+        dst[4] = PACA_FORMAT_VERSION;
+        dst[5] = PACA_FLAG_CRC32C;
+        dst[6] = blk_log2;
+        dst[7] = 0;
+        paca_write_le64(dst + 8, 0);
+        paca_write_le32(dst + 16, 0);
+        paca_write_le32(dst + 20, 0);
+        paca_write_le32(dst + 24, 0);
+        paca_write_le32(dst + 28, paca_crc32c(dst, 28));
+        return PACA_HEADER_SIZE;
+    }
+
+    uint32_t num_blocks = (uint32_t)((src_len + blk_cap - 1u) / blk_cap);
+    size_t header_and_table = PACA_HEADER_SIZE + (size_t)num_blocks * 4u;
+    if (dst_cap < header_and_table) return 0;
+
+    uint32_t orig_crc = paca_crc32c(src, src_len);
+
+    dst[0] = PACA_MAGIC_0; dst[1] = PACA_MAGIC_1;
+    dst[2] = PACA_MAGIC_2; dst[3] = PACA_MAGIC_3;
+    dst[4] = PACA_FORMAT_VERSION;
+    dst[5] = PACA_FLAG_CRC32C;
+    dst[6] = blk_log2;
+    dst[7] = 0;
+    paca_write_le64(dst + 8, (uint64_t)src_len);
+    paca_write_le32(dst + 16, orig_crc);
+    paca_write_le32(dst + 20, num_blocks);
+    paca_write_le32(dst + 24, 0);
+    paca_write_le32(dst + 28, 0);
+
+    if (!ensure_pf_enc_tls(level)) return 0;
+    pf_mf_ctx_t *mf_id = NULL;
+    paca_mf_ctx_t *v3_mf_id  = NULL;
+    paca_mf_ctx_t *v3_mf_bcj = NULL;
+    if (use_dp) {
+        size_t dp_win = (src_len < PACA_MAX_WINDOW) ? src_len : PACA_MAX_WINDOW;
+        if (dp_win < blk_cap) dp_win = blk_cap;
+        v3_mf_id = paca_mf_create(9, blk_cap, dp_win);
+        if (!v3_mf_id) return 0;
+    } else {
+        mf_id = g_tls_pf_mf_id;
+        pf_mf_reset(mf_id);
+    }
+
+    pf_reuse_t *reuse_cur = g_tls_pf_cur;
+    pf_reuse_t *reuse_try = g_tls_pf_try;
+    pf_reuse_t *reuse_win = g_tls_pf_win;
+    pf_reuse_reset(reuse_cur);
+
+    size_t max_win;
+    if (use_dp)          max_win = PACA_LDM_MAX_WINDOW;
+    else if (level <= 2) max_win = 4u * 1024u * 1024u;
+    else if (level <= 5) max_win = 8u * 1024u * 1024u;
+    else                 max_win = 16u * 1024u * 1024u;
+
+    size_t cand_cap = blk_cap + 65536u;
+    uint8_t *best_buf = (uint8_t *)malloc(cand_cap);
+    uint8_t *try_buf  = (uint8_t *)malloc(cand_cap);
+    if (!best_buf || !try_buf) {
+        free(best_buf); free(try_buf);
+        paca_mf_destroy(v3_mf_id);
+        return 0;
+    }
+
+    uint8_t *bcj_win = NULL;
+    size_t   bcj_win_cap = 0;
+    size_t   bcj_used = 0;
+    uint8_t  prev_bcj_type = 0;
+
+    paca_img2d_geom_t img2d_hint;
+    memset(&img2d_hint, 0, sizeof(img2d_hint));
+    int struct_hint_W = 0;
+
+    size_t out_pos = header_and_table;
+
+    for (uint32_t b = 0; b < num_blocks; b++) {
+        size_t blk_off = (size_t)b * blk_cap;
+        size_t raw_len = (blk_off + blk_cap <= src_len) ? blk_cap : (src_len - blk_off);
+        const uint8_t *blk_src = src + blk_off;
+
+        size_t best_sz = 1u + raw_len;
+        bool have_best = false;
+        int win_kind = 0;
+        bool winner_is_lz = false;
+        paca_img2d_geom_t cur_img2d_geom;
+        memset(&cur_img2d_geom, 0, sizeof(cur_img2d_geom));
+        int cur_struct_W = 0;
+
+        if (is_block_constant(blk_src, raw_len)) {
+            best_buf[0] = PACA_BLK_RLE_CONST;
+            best_buf[1] = blk_src[0];
+            best_sz = 2u;
+            have_best = true;
+        } else {
+            bool strong_specialized = false;
+
+            if (level >= 2 && raw_len >= 512u) {
+                size_t sz_col = paca_columnar_compress_block(blk_src, raw_len, level, try_buf, cand_cap);
+                if (sz_col != PACA_ERROR && sz_col < best_sz) {
+                    best_sz = sz_col;
+                    have_best = true;
+                    uint8_t *sw = best_buf; best_buf = try_buf; try_buf = sw;
+                    if (sz_col * 8u < raw_len * 3u) strong_specialized = true;
+                }
+            }
+
+            bool img2d_won = false;
+            if (level >= 3 && !strong_specialized && raw_len >= 16384u) {
+                paca_img2d_geom_t g2d;
+                bool have_g = false;
+                if (img2d_hint.triggered && raw_len >= (size_t)img2d_hint.align + 16u * (size_t)img2d_hint.row_px) {
+                    g2d = img2d_hint;
+                    have_g = true;
+                } else {
+                    have_g = paca_img2d_detect(blk_src, raw_len, &g2d);
+                }
+                if (have_g) {
+                    copy_o1_enc(&reuse_try->img2d.sym_o1, &reuse_cur->img2d.sym_o1);
+                    size_t sz_2d = paca_img2d_compress_block(blk_src, raw_len, &g2d, level, &reuse_try->img2d, try_buf, cand_cap);
+                    if (sz_2d != PACA_ERROR && sz_2d < best_sz) {
+                        best_sz = sz_2d;
+                        have_best = true;
+                        win_kind = 5;
+                        cur_img2d_geom = g2d;
+                        img2d_won = true;
+                        copy_o1_enc(&reuse_win->img2d.sym_o1, &reuse_try->img2d.sym_o1);
+                        uint8_t *sw = best_buf; best_buf = try_buf; try_buf = sw;
+                        if (sz_2d * 8u < raw_len * 5u) strong_specialized = true;
+                    }
+                }
+            }
+
+            bool det_arm64 = !strong_specialized && (level >= 3) && paca_arm64_bcj_detect(blk_src, raw_len);
+            bool det_x86   = !strong_specialized && (level >= 3) && !det_arm64 && paca_x86_bcj_detect(blk_src, raw_len);
+
+            bool struct_won = false;
+            if (level >= 3 && !strong_specialized && !img2d_won && !det_arm64 && !det_x86 && raw_len >= 4096u &&
+                (struct_hint_W >= 2 || fast_lz4_hit_pct(blk_src, raw_len) < 18u)) {
+                int W = (struct_hint_W >= 2) ? struct_hint_W : paca_struct_detect(blk_src, raw_len);
+                if (W >= 2 && W <= 64) {
+                    int phase = (struct_hint_W == W) ? (int)(((size_t)W - (blk_off % (size_t)W)) % (size_t)W) : 0;
+                    size_t sz_st = paca_struct_compress_block(blk_src, raw_len, W, phase, level, try_buf, cand_cap);
+                    if (sz_st != PACA_ERROR && sz_st < best_sz) {
+                        best_sz = sz_st;
+                        have_best = true;
+                        win_kind = 6;
+                        cur_struct_W = W;
+                        struct_won = true;
+                        uint8_t *sw = best_buf; best_buf = try_buf; try_buf = sw;
+                        if (sz_st * 8u < raw_len * 5u && fast_lz4_hit_pct(blk_src, raw_len) < 18u) {
+                            strong_specialized = true;
+                        }
+                    }
+                }
+            }
+
+            bool tensor_low_lz = false;
+            if (level >= 2 && !strong_specialized && !img2d_won && !struct_won && !det_arm64 && !det_x86 &&
+                raw_len >= 1024u && paca_tensor_is_candidate(blk_src, raw_len, &tensor_low_lz) && tensor_low_lz) {
+                size_t sz_ten = paca_tensor_compress_block(blk_src, raw_len, level, try_buf, cand_cap);
+                if (sz_ten != PACA_ERROR && sz_ten < best_sz) {
+                    best_sz = sz_ten;
+                    have_best = true;
+                    win_kind = 0;
+                    uint8_t *sw = best_buf; best_buf = try_buf; try_buf = sw;
+                    if (sz_ten * 8u < raw_len * 6u) strong_specialized = true;
+                }
+            }
+
+            if (det_arm64 || det_x86) {
+                uint8_t bcj_tid = det_arm64 ? PACA_TRANS_ARM64_BCJ : PACA_TRANS_X86_BCJ;
+                size_t bcj_max_win = use_dp ? PACA_MAX_WINDOW : max_win;
+                if (!bcj_win) {
+                    bcj_win_cap = bcj_max_win + 2u * 1024u * 1024u + blk_cap;
+                    bcj_win = (uint8_t *)malloc(bcj_win_cap);
+                }
+                if (use_dp) {
+                    if (!v3_mf_bcj) v3_mf_bcj = paca_mf_create(9, blk_cap, bcj_max_win);
+                } else {
+                    if (!g_tls_pf_mf_bcj) g_tls_pf_mf_bcj = pf_mf_create(level, 16u * 1024u * 1024u);
+                }
+                if (bcj_win && (use_dp ? (v3_mf_bcj != NULL) : (g_tls_pf_mf_bcj != NULL))) {
+                    if (prev_bcj_type != bcj_tid) {
+                        bcj_used = 0;
+                        if (use_dp) paca_mf_reset(v3_mf_bcj);
+                        else        pf_mf_reset(g_tls_pf_mf_bcj);
+                    } else if (bcj_used + raw_len > bcj_win_cap) {
+                        size_t keep = (bcj_used > bcj_max_win) ? bcj_max_win : bcj_used;
+                        memmove(bcj_win, bcj_win + (bcj_used - keep), keep);
+                        bcj_used = keep;
+                    }
+                    size_t use_hist = (bcj_used > bcj_max_win) ? bcj_max_win : bcj_used;
+                    const uint8_t *wbase = bcj_win + bcj_used - use_hist;
+                    uint8_t bcj_hdr[4];
+                    size_t  bcj_hdr_len = 0;
+                    bool    bcj_ok = true;
+                    if (det_arm64) {
+                        uint16_t gmask = 0;
+                        paca_arm64_bcj_forward_gated(blk_src, bcj_win + bcj_used, raw_len, (uint32_t)blk_off, &gmask);
+                        if (gmask == 0u) bcj_ok = false;
+                        paca_write_le16(bcj_hdr, gmask);
+                        bcj_hdr_len = 2u;
+                    } else {
+                        paca_x86_bcj_forward(blk_src, bcj_win + bcj_used, raw_len, (uint32_t)blk_off);
+                        bcj_hdr_len = 0u;
+                    }
+                    if (bcj_ok) {
+                        pf_reuse_copy_enc(reuse_try, reuse_cur);
+                        size_t sz_bcj = use_dp
+                            ? pf_lz_compress_block_dp(v3_mf_bcj, wbase, use_hist, raw_len,
+                                                      level, bcj_tid, bcj_hdr, bcj_hdr_len,
+                                                      reuse_try, try_buf, cand_cap)
+                            : pf_lz_compress_block(g_tls_pf_mf_bcj, wbase, use_hist, raw_len,
+                                                   level, bcj_tid, bcj_hdr, bcj_hdr_len,
+                                                   reuse_try, try_buf, cand_cap);
+                        if (sz_bcj != PACA_ERROR && sz_bcj < best_sz) {
+                            best_sz = sz_bcj;
+                            have_best = true;
+                            win_kind = det_arm64 ? 1 : 2;
+                            winner_is_lz = true;
+                            pf_reuse_copy_enc(reuse_win, reuse_try);
+                            uint8_t *sw = best_buf; best_buf = try_buf; try_buf = sw;
+                            if (sz_bcj * 8u < raw_len * 5u) strong_specialized = true;
+                        }
+                    }
+                }
+            }
+
+            if (!strong_specialized) {
+                size_t hist_len = (blk_off > max_win) ? max_win : blk_off;
+                pf_reuse_copy_enc(reuse_try, reuse_cur);
+                size_t sz_id = use_dp
+                    ? pf_lz_compress_block_dp(v3_mf_id, src + blk_off - hist_len, hist_len, raw_len,
+                                              level, PACA_TRANS_ID, NULL, 0,
+                                              reuse_try, try_buf, cand_cap)
+                    : pf_lz_compress_block(mf_id, src + blk_off - hist_len, hist_len, raw_len,
+                                           level, PACA_TRANS_ID, NULL, 0,
+                                           reuse_try, try_buf, cand_cap);
+                if (sz_id != PACA_ERROR && sz_id < best_sz) {
+                    best_sz = sz_id;
+                    have_best = true;
+                    win_kind = 0;
+                    winner_is_lz = true;
+                    pf_reuse_copy_enc(reuse_win, reuse_try);
+                    uint8_t *sw = best_buf; best_buf = try_buf; try_buf = sw;
+                }
+            }
+        }
+
+        if (!have_best) {
+            best_buf[0] = PACA_BLK_RAW;
+            memcpy(best_buf + 1, blk_src, raw_len);
+            best_sz = 1u + raw_len;
+        }
+
+        if (winner_is_lz) pf_reuse_copy_enc(reuse_cur, reuse_win);
+        if (win_kind == 5) {
+            copy_o1_enc(&reuse_cur->img2d.sym_o1, &reuse_win->img2d.sym_o1);
+            img2d_hint = cur_img2d_geom;
+        } else {
+            img2d_hint.triggered = false;
+        }
+        struct_hint_W = (win_kind == 6) ? cur_struct_W : 0;
+
+        if (win_kind == 1 || win_kind == 2) {
+            prev_bcj_type = (win_kind == 1) ? PACA_TRANS_ARM64_BCJ : PACA_TRANS_X86_BCJ;
+            bcj_used += raw_len;
+        } else {
+            prev_bcj_type = 0;
+            bcj_used = 0;
+        }
+
+        if (out_pos + best_sz > dst_cap) {
+            free(best_buf); free(try_buf); free(bcj_win);
+            paca_mf_destroy(v3_mf_id); paca_mf_destroy(v3_mf_bcj);
+            return 0;
+        }
+        paca_write_le32(dst + PACA_HEADER_SIZE + (size_t)b * 4u, (uint32_t)best_sz);
+        memcpy(dst + out_pos, best_buf, best_sz);
+        out_pos += best_sz;
+    }
+
+    free(best_buf);
+    free(try_buf);
+    free(bcj_win);
+    paca_mf_destroy(v3_mf_id);
+    paca_mf_destroy(v3_mf_bcj);
+
+    uint32_t comp_crc = paca_crc32c(dst + PACA_HEADER_SIZE, out_pos - PACA_HEADER_SIZE);
+    paca_write_le32(dst + 24, comp_crc);
+    paca_write_le32(dst + 28, paca_crc32c(dst, 28));
+    return out_pos;
+}
+
+/* ============================================================================
+ * PACA v3 Archival Encoder (Levels 7..9: Gram2048 + Prev-SYM + Viterbi + 64M LDM)
+ * ============================================================================ */
+
+static size_t paca_compress_v3(const uint8_t *src, size_t src_len,
+                               uint8_t *dst, size_t dst_cap, int level) {
 
     uint8_t blk_log2 = PACA_DEFAULT_BLK_LOG2;
     /* General mathematical homogeneity check for 1 MiB outer blocks on large homogeneous streams (>=4 MiB at -9):
@@ -989,6 +1340,196 @@ size_t paca_compress(const uint8_t *src, size_t src_len,
 }
 
 /* ============================================================================
+ * Level -10: PACA-Ultra Archival Engine (PACA-BWT + Ultra-LZ + Specialized v3)
+ * ============================================================================ */
+
+static size_t write_ultra_frame(uint64_t orig_size, uint32_t orig_crc,
+                                uint8_t ultra_mode, size_t pay_len,
+                                uint8_t *dst, size_t dst_cap) {
+    if (pay_len == 0 || PACA_HEADER_SIZE + pay_len > dst_cap) return 0;
+    dst[0] = PACA_MAGIC_0; dst[1] = PACA_MAGIC_1;
+    dst[2] = PACA_MAGIC_2; dst[3] = PACA_MAGIC_3;
+    dst[4] = PACA_FORMAT_VERSION_ULTRA;
+    dst[5] = PACA_FLAG_CRC32C;
+    dst[6] = ultra_mode;
+    dst[7] = 0;
+    paca_write_le64(dst + 8, orig_size);
+    paca_write_le32(dst + 16, orig_crc);
+    paca_write_le32(dst + 20, 0);
+    uint32_t comp_crc = paca_crc32c(dst + PACA_HEADER_SIZE, pay_len);
+    paca_write_le32(dst + 24, comp_crc);
+    paca_write_le32(dst + 28, paca_crc32c(dst, 28));
+    return PACA_HEADER_SIZE + pay_len;
+}
+
+static bool ultra_is_specialized_domain(const uint8_t *src, size_t src_len) {
+    if (src_len < 4096u || is_block_constant(src, src_len)) return true;
+
+    /* 1. Zero-Schema Columnar CSV */
+    size_t probe_col = (src_len < 262144u) ? src_len : 262144u;
+    uint8_t *tmp = (uint8_t *)malloc(probe_col + 65536u);
+    if (tmp) {
+        size_t sz_col = paca_columnar_compress_block(src, probe_col, 9, tmp, probe_col + 65536u);
+        free(tmp);
+        if (sz_col != PACA_ERROR && sz_col * 8u < probe_col * 3u) return true;
+    }
+
+    /* 2. Zero-Header 2D Grid/Image (mr, x-ray) */
+    if (src_len >= 16384u) {
+        paca_img2d_geom_t g2d;
+        size_t probe2d = (src_len < 524288u) ? src_len : 524288u;
+        if (paca_img2d_detect(src, probe2d, &g2d)) return true;
+    }
+
+    /* 3. Guarded Fixed-Stride Mixed-Type Struct (sao) */
+    if (fast_lz4_hit_pct(src, src_len) < 20u) {
+        size_t p_st = (src_len < 262144u) ? src_len : 262144u;
+        int w0 = paca_struct_detect(src, p_st);
+        if (w0 >= 2 && w0 <= 64) {
+            if (src_len < 524288u) return true;
+            int w1 = paca_struct_detect(src + src_len / 2u, 262144u);
+            if (w1 == w0) return true;
+        }
+    }
+
+    /* 4. IEEE-754 Low-LZ Tensor (tensors.bin) */
+    bool low_lz = false;
+    size_t p_ten = (src_len < 262144u) ? src_len : 262144u;
+    if (paca_tensor_is_candidate(src, p_ten, &low_lz) && low_lz) return true;
+
+    return false;
+}
+
+static size_t paca_compress_ultra(const uint8_t *src, size_t src_len,
+                                  uint8_t *dst, size_t dst_cap) {
+    if (src_len == 0 || ultra_is_specialized_domain(src, src_len)) {
+        return paca_compress_v3(src, src_len, dst, dst_cap, 9);
+    }
+
+    uint32_t orig_crc = paca_crc32c(src, src_len);
+    size_t pay_cap = (dst_cap > PACA_HEADER_SIZE) ? (dst_cap - PACA_HEADER_SIZE) : 0;
+
+    bool is_tar    = (src_len >= 512u && memcmp(src + 257, "ustar", 5) == 0);
+    size_t p_bcj   = (src_len < 262144u) ? src_len : 262144u;
+    bool det_arm64 = paca_arm64_bcj_detect(src, p_bcj);
+    bool det_x86   = !det_arm64 && paca_ultra_lz_x86_detect(src, src_len);
+
+    /* Case 1: ARM64 Executable — compete PACA v3-9 (ARM64 BCJ) vs Ultra-LZ */
+    if (det_arm64) {
+        size_t sz_v3 = paca_compress_v3(src, src_len, dst, dst_cap, 9);
+        if (src_len <= 8u * 1024u * 1024u && pay_cap > 0) {
+            uint8_t *alt = (uint8_t *)malloc(dst_cap);
+            if (alt) {
+                size_t p_lz = paca_ultra_lz_compress(src, src_len, alt + PACA_HEADER_SIZE, pay_cap);
+                size_t sz_lz = p_lz ? write_ultra_frame(src_len, orig_crc, PACA_ULTRA_MODE_LZ, p_lz, alt, dst_cap) : 0;
+                if (sz_lz > 0 && (sz_v3 == 0 || sz_lz < sz_v3)) {
+                    memcpy(dst, alt, sz_lz);
+                    free(alt);
+                    return sz_lz;
+                }
+                free(alt);
+            }
+        }
+        return sz_v3;
+    }
+
+    /* Case 2: Heterogeneous TAR Archive or x86-64 Executable — Ultra-LZ + exact bijective BCJ */
+    if (is_tar || det_x86) {
+        size_t p_lz = paca_ultra_lz_compress(src, src_len, dst + PACA_HEADER_SIZE, pay_cap);
+        if (p_lz > 0 && PACA_HEADER_SIZE + p_lz < src_len + 32u) {
+            size_t sz_lz = write_ultra_frame(src_len, orig_crc, PACA_ULTRA_MODE_LZ, p_lz, dst, dst_cap);
+            if (sz_lz > 0) return sz_lz;
+        }
+        return paca_compress_v3(src, src_len, dst, dst_cap, 9);
+    }
+
+    /* Case 3: Small/Medium General Files (<= 4 MiB) — Exact R-D Competition (BWT vs Ultra-LZ vs v3-9) */
+    if (src_len <= 4u * 1024u * 1024u) {
+        size_t best_sz = 0;
+        uint8_t *alt = (uint8_t *)malloc(dst_cap);
+
+        size_t p_bwt = paca_ultra_bwt_compress(src, src_len, dst + PACA_HEADER_SIZE, pay_cap);
+        if (p_bwt > 0) {
+            best_sz = write_ultra_frame(src_len, orig_crc, PACA_ULTRA_MODE_BWT, p_bwt, dst, dst_cap);
+        }
+
+        if (alt) {
+            size_t p_lz = paca_ultra_lz_compress(src, src_len, alt + PACA_HEADER_SIZE, pay_cap);
+            size_t sz_lz = p_lz ? write_ultra_frame(src_len, orig_crc, PACA_ULTRA_MODE_LZ, p_lz, alt, dst_cap) : 0;
+            if (sz_lz > 0 && (best_sz == 0 || sz_lz < best_sz)) {
+                memcpy(dst, alt, sz_lz);
+                best_sz = sz_lz;
+            }
+            if (src_len <= 262144u || best_sz == 0 || best_sz >= src_len) {
+                size_t sz_v3 = paca_compress_v3(src, src_len, alt, dst_cap, 9);
+                if (sz_v3 > 0 && (best_sz == 0 || sz_v3 < best_sz)) {
+                    memcpy(dst, alt, sz_v3);
+                    best_sz = sz_v3;
+                }
+            }
+            free(alt);
+        }
+        return best_sz ? best_sz : paca_compress_v3(src, src_len, dst, dst_cap, 9);
+    }
+
+    /* Case 4: Large General Files (> 4 MiB) — 256 KiB Sample Probe (BWT vs Ultra-LZ) */
+    bool pick_bwt = true;
+    {
+        const size_t samp_len = 262144u;
+        const uint8_t *samp = src + (src_len / 3u);
+        if (src_len / 3u + samp_len > src_len) samp = src;
+        size_t scap = samp_len + 65536u;
+        uint8_t *sbuf = (uint8_t *)malloc(scap);
+        if (sbuf) {
+            size_t sbwt = paca_ultra_bwt_compress(samp, samp_len, sbuf, scap);
+            size_t slz  = paca_ultra_lz_compress(samp, samp_len, sbuf, scap);
+            if (sbwt == 0 || (slz > 0 && sbwt * 100u > slz * 103u)) {
+                pick_bwt = false;
+            }
+            free(sbuf);
+        }
+    }
+
+    if (pick_bwt) {
+        size_t p_bwt = paca_ultra_bwt_compress(src, src_len, dst + PACA_HEADER_SIZE, pay_cap);
+        if (p_bwt > 0 && PACA_HEADER_SIZE + p_bwt < src_len + 32u) {
+            size_t sz_bwt = write_ultra_frame(src_len, orig_crc, PACA_ULTRA_MODE_BWT, p_bwt, dst, dst_cap);
+            if (sz_bwt > 0) return sz_bwt;
+        }
+    } else {
+        size_t p_lz = paca_ultra_lz_compress(src, src_len, dst + PACA_HEADER_SIZE, pay_cap);
+        if (p_lz > 0 && PACA_HEADER_SIZE + p_lz < src_len + 32u) {
+            size_t sz_lz = write_ultra_frame(src_len, orig_crc, PACA_ULTRA_MODE_LZ, p_lz, dst, dst_cap);
+            if (sz_lz > 0) return sz_lz;
+        }
+    }
+
+    return paca_compress_v3(src, src_len, dst, dst_cap, 9);
+}
+
+/* ============================================================================
+ * Public API: Unified PACA v4 Compress Router (-1 .. -10)
+ * ============================================================================ */
+
+size_t paca_compress(const uint8_t *src, size_t src_len,
+                     uint8_t *dst, size_t dst_cap, int level) {
+    if (!dst || (!src && src_len > 0)) return 0;
+    if (level < PACA_MIN_LEVEL) level = PACA_MIN_LEVEL;
+    if (level > PACA_MAX_LEVEL) level = PACA_MAX_LEVEL;
+
+    if (level == 1) {
+        return paca_turbo_compress(src, src_len, dst, dst_cap, 1, PACA_TURBO_FLAG_CRC32C);
+    }
+    if (level <= 6 || level == 8) {
+        return paca_compress_fast(src, src_len, dst, dst_cap, level);
+    }
+    if (level <= 9) {
+        return paca_compress_v3(src, src_len, dst, dst_cap, level);
+    }
+    return paca_compress_ultra(src, src_len, dst, dst_cap);
+}
+
+/* ============================================================================
  * Public API: Decompress (Zero Extra Copies + Deferred Per-Block BCJ + Reuse)
  * ============================================================================ */
 
@@ -997,6 +1538,7 @@ static PACA_THREAD_LOCAL size_t                g_trans_tmp_cap = 0;
 static PACA_THREAD_LOCAL uint16_t             *g_gram_dec_win = NULL;
 static PACA_THREAD_LOCAL size_t                g_gram_dec_win_cap = 0;
 static PACA_THREAD_LOCAL paca_lz_reuse_t      *g_dec_reuse = NULL;
+static PACA_THREAD_LOCAL pf_reuse_t           *g_dec_pf_reuse = NULL;
 static PACA_THREAD_LOCAL paca_gram512_table_t  g_dec_gram_tbl;
 static PACA_THREAD_LOCAL uint8_t               g_dec_gram_lb[PACA_GRAM_MAX_TOK];
 
@@ -1072,6 +1614,10 @@ static void flush_bcj_run(uint8_t *dst, bcj_run_t *run) {
 
 size_t paca_decompress(const uint8_t *src, size_t src_len,
                        uint8_t *dst, size_t dst_cap) {
+    if (is_turbo_magic(src, src_len)) {
+        return paca_turbo_decompress(src, src_len, dst, dst_cap);
+    }
+
     paca_frame_hdr_t hdr;
     if (!parse_and_validate_frame(src, src_len, &hdr)) return PACA_ERROR;
 
@@ -1079,11 +1625,26 @@ size_t paca_decompress(const uint8_t *src, size_t src_len,
     if (orig_size == 0) return 0;
     if (!dst || dst_cap < orig_size) return PACA_ERROR;
 
+    if (hdr.version == PACA_FORMAT_VERSION_ULTRA) {
+        size_t res = PACA_ERROR;
+        if (hdr.blk_log2 == PACA_ULTRA_MODE_BWT) {
+            res = paca_ultra_bwt_decompress(src + PACA_HEADER_SIZE, src_len - PACA_HEADER_SIZE, dst, orig_size);
+        } else if (hdr.blk_log2 == PACA_ULTRA_MODE_LZ) {
+            res = paca_ultra_lz_decompress(src + PACA_HEADER_SIZE, src_len - PACA_HEADER_SIZE, dst, orig_size);
+        }
+        return (res == orig_size) ? orig_size : PACA_ERROR;
+    }
+
     if (!g_dec_reuse) {
         g_dec_reuse = (paca_lz_reuse_t *)calloc(1, sizeof(paca_lz_reuse_t));
         if (!g_dec_reuse) return PACA_ERROR;
     }
+    if (!g_dec_pf_reuse) {
+        g_dec_pf_reuse = (pf_reuse_t *)calloc(1, sizeof(pf_reuse_t));
+        if (!g_dec_pf_reuse) return PACA_ERROR;
+    }
     reuse_reset_valid(g_dec_reuse);
+    pf_reuse_reset(g_dec_pf_reuse);
 
     size_t in_pos  = PACA_HEADER_SIZE + (size_t)hdr.num_blocks * 4u;
     size_t out_pos = 0;
@@ -1241,6 +1802,46 @@ size_t paca_decompress(const uint8_t *src, size_t src_len,
                     free(bcj_run.blks); return PACA_ERROR;
                 }
                 paca_colalg_inverse(tmp, blk_dst, raw_len, &cfg);
+            } else {
+                free(bcj_run.blks); return PACA_ERROR;
+            }
+        } else if (blk_mode == PACA_BLK_FAST_LZ) {
+            gram_valid = false; gram_used = 0;
+            if ((blk_hdr & PACA_BLK_FLAG_POST_DLT) != 0u) { free(bcj_run.blks); return PACA_ERROR; }
+            uint8_t trans_id = (blk_hdr >> 3) & 7u;
+            bool has_hist = (blk_hdr & PACA_BLK_FLAG_HISTORY) != 0u;
+
+            if (trans_id == PACA_TRANS_ID) {
+                flush_bcj_run(dst, &bcj_run);
+                size_t hist_avail = has_hist ? ((out_pos > PF_MAX_WINDOW) ? PF_MAX_WINDOW : out_pos) : 0u;
+                if (pf_lz_decompress_block(blk + 1, csz - 1u, blk_hdr, g_dec_pf_reuse,
+                                           blk_dst, hist_avail, raw_len) == PACA_ERROR) {
+                    free(bcj_run.blks); return PACA_ERROR;
+                }
+            } else if (trans_id == PACA_TRANS_ARM64_BCJ || trans_id == PACA_TRANS_X86_BCJ) {
+                if (bcj_run.type != trans_id || !has_hist) {
+                    flush_bcj_run(dst, &bcj_run);
+                    bcj_run.type = trans_id;
+                    bcj_run.start_off = out_pos;
+                }
+                size_t run_hist = out_pos - bcj_run.start_off;
+                if (has_hist && run_hist == 0u) { free(bcj_run.blks); return PACA_ERROR; }
+                size_t hist_avail = has_hist ? ((run_hist > PF_MAX_WINDOW) ? PF_MAX_WINDOW : run_hist) : 0u;
+
+                size_t hdr_len = 0;
+                uint16_t gmask = 0;
+                if (trans_id == PACA_TRANS_ARM64_BCJ) {
+                    if (csz < 3u) { free(bcj_run.blks); return PACA_ERROR; }
+                    gmask = paca_read_le16(blk + 1);
+                    hdr_len = 2u;
+                }
+                if (pf_lz_decompress_block(blk + 1 + hdr_len, csz - 1u - hdr_len, blk_hdr,
+                                           g_dec_pf_reuse, blk_dst, hist_avail, raw_len) == PACA_ERROR) {
+                    free(bcj_run.blks); return PACA_ERROR;
+                }
+                if (!bcj_run_push(&bcj_run, out_pos, raw_len, gmask)) {
+                    free(bcj_run.blks); return PACA_ERROR;
+                }
             } else {
                 free(bcj_run.blks); return PACA_ERROR;
             }

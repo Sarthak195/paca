@@ -1,0 +1,756 @@
+{
+  "schema_version": "1.0",
+  "generated_utc": "2026-12-05T12:03:57Z",
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "cpu_count": 10,
+    "python": "3.15.2",
+    "tool_versions": {
+      "lz4": "*** lz4 v1.11.1 64-bit multithread, by Yann Collet ***",
+      "zstd": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***",
+      "brotli": "brotli 1.2.1",
+      "xz": "xz (XZ Utils) 5.8.4"
+    }
+  },
+  "protocol": {
+    "mode": "mem",
+    "encode_runs": 3,
+    "decode_runs": 5,
+    "mb_definition": "decimal_1e6_bytes",
+    "speed_tiers_mb_s": [
+      50.0,
+      200.0,
+      600.0,
+      1500.0
+    ],
+    "ref_decode_mb_s": 1000.0,
+    "speed_penalty_bpb_per_halving": 0.15
+  },
+  "splits": {
+    "enwik8": {
+      "corpus_path": "/Users/saksham/Research/paca/corpora/standard/enwik8",
+      "file_count": 1,
+      "total_raw_bytes": 100000000,
+      "codecs": {
+        "lz4": {
+          "codec": "lz4",
+          "family": "lz4",
+          "mode": "mem",
+          "description": "LZ4 level 1 (single-thread)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 56979928,
+          "ratio_pct": 56.9799,
+          "factor": 1.755,
+          "bpb": 4.5584,
+          "mean_domain_bpb": 4.5584,
+          "encode_sec": 0.272994,
+          "decode_sec": 0.040557,
+          "encode_mb_s": 366.31,
+          "decode_mb_s": 2465.67,
+          "hv_score": 1.4592,
+          "eff_bpb": 4.3631,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 56979928,
+              "ratio_pct": 56.9799,
+              "factor": 1.755,
+              "bpb": 4.5584,
+              "encode_sec": 0.272994,
+              "decode_sec": 0.040557,
+              "encode_mb_s": 366.31,
+              "decode_mb_s": 2465.66,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-v4-1"
+          ]
+        },
+        "zstd-1": {
+          "codec": "zstd-1",
+          "family": "zstd",
+          "mode": "mem",
+          "description": "Zstandard level 1 (single-thread)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 40662735,
+          "ratio_pct": 40.6627,
+          "factor": 2.4593,
+          "bpb": 3.253,
+          "mean_domain_bpb": 3.253,
+          "encode_sec": 0.320855,
+          "decode_sec": 0.122438,
+          "encode_mb_s": 311.67,
+          "decode_mb_s": 816.74,
+          "hv_score": 1.728,
+          "eff_bpb": 3.2968,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 40662735,
+              "ratio_pct": 40.6627,
+              "factor": 2.4593,
+              "bpb": 3.253,
+              "encode_sec": 0.320855,
+              "decode_sec": 0.122438,
+              "encode_mb_s": 311.67,
+              "decode_mb_s": 816.74,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-v4-3",
+            "paca-v4-6",
+            "paca-v4-8"
+          ]
+        },
+        "zstd-3": {
+          "codec": "zstd-3",
+          "family": "zstd",
+          "mode": "mem",
+          "description": "Zstandard level 3 default (single-thread)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 35419425,
+          "ratio_pct": 35.4194,
+          "factor": 2.8233,
+          "bpb": 2.8336,
+          "mean_domain_bpb": 2.8336,
+          "encode_sec": 0.607324,
+          "decode_sec": 0.142301,
+          "encode_mb_s": 164.66,
+          "decode_mb_s": 702.74,
+          "hv_score": 1.8385,
+          "eff_bpb": 2.9099,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 35419425,
+              "ratio_pct": 35.4194,
+              "factor": 2.8233,
+              "bpb": 2.8336,
+              "encode_sec": 0.607324,
+              "decode_sec": 0.142301,
+              "encode_mb_s": 164.66,
+              "decode_mb_s": 702.73,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-v4-3",
+            "paca-v4-6",
+            "paca-v4-8",
+            "zstd-19",
+            "zstd-9"
+          ]
+        },
+        "zstd-9": {
+          "codec": "zstd-9",
+          "family": "zstd",
+          "mode": "mem",
+          "description": "Zstandard level 9 (single-thread)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 31076602,
+          "ratio_pct": 31.0766,
+          "factor": 3.2179,
+          "bpb": 2.4861,
+          "mean_domain_bpb": 2.4861,
+          "encode_sec": 3.033178,
+          "decode_sec": 0.131284,
+          "encode_mb_s": 32.97,
+          "decode_mb_s": 761.71,
+          "hv_score": 1.9862,
+          "eff_bpb": 2.545,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 31076602,
+              "ratio_pct": 31.0766,
+              "factor": 3.2179,
+              "bpb": 2.4861,
+              "encode_sec": 3.033178,
+              "decode_sec": 0.131284,
+              "encode_mb_s": 32.97,
+              "decode_mb_s": 761.71,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-v4-6",
+            "paca-v4-8"
+          ]
+        },
+        "zstd-19": {
+          "codec": "zstd-19",
+          "family": "zstd",
+          "mode": "mem",
+          "description": "Zstandard level 19 max (single-thread)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 26936936,
+          "ratio_pct": 26.9369,
+          "factor": 3.7124,
+          "bpb": 2.155,
+          "mean_domain_bpb": 2.155,
+          "encode_sec": 86.690643,
+          "decode_sec": 0.140102,
+          "encode_mb_s": 1.15,
+          "decode_mb_s": 713.77,
+          "hv_score": 2.0849,
+          "eff_bpb": 2.2279,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 26936936,
+              "ratio_pct": 26.9369,
+              "factor": 3.7124,
+              "bpb": 2.155,
+              "encode_sec": 86.690643,
+              "decode_sec": 0.140102,
+              "encode_mb_s": 1.15,
+              "decode_mb_s": 713.77,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-v4-8"
+          ]
+        },
+        "brotli-1": {
+          "codec": "brotli-1",
+          "family": "brotli",
+          "mode": "mem",
+          "description": "Brotli quality 1",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 39123256,
+          "ratio_pct": 39.1233,
+          "factor": 2.556,
+          "bpb": 3.1299,
+          "mean_domain_bpb": 3.1299,
+          "encode_sec": 0.789707,
+          "decode_sec": 0.459918,
+          "encode_mb_s": 126.63,
+          "decode_mb_s": 217.43,
+          "hv_score": 1.4229,
+          "eff_bpb": 3.4601,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 39123256,
+              "ratio_pct": 39.1233,
+              "factor": 2.556,
+              "bpb": 3.1299,
+              "encode_sec": 0.789707,
+              "decode_sec": 0.459918,
+              "encode_mb_s": 126.63,
+              "decode_mb_s": 217.43,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "brotli-6",
+            "paca-v4-3",
+            "paca-v4-6",
+            "paca-v4-8",
+            "paca-v4-9",
+            "zstd-19",
+            "zstd-3",
+            "zstd-9"
+          ]
+        },
+        "brotli-6": {
+          "codec": "brotli-6",
+          "family": "brotli",
+          "mode": "mem",
+          "description": "Brotli quality 6",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 31003210,
+          "ratio_pct": 31.0032,
+          "factor": 3.2255,
+          "bpb": 2.4803,
+          "mean_domain_bpb": 2.4803,
+          "encode_sec": 3.249417,
+          "decode_sec": 0.320267,
+          "encode_mb_s": 30.77,
+          "decode_mb_s": 312.24,
+          "hv_score": 1.7211,
+          "eff_bpb": 2.7321,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 31003210,
+              "ratio_pct": 31.0032,
+              "factor": 3.2255,
+              "bpb": 2.4803,
+              "encode_sec": 3.249417,
+              "decode_sec": 0.320267,
+              "encode_mb_s": 30.77,
+              "decode_mb_s": 312.24,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-v4-6",
+            "paca-v4-8",
+            "paca-v4-9",
+            "zstd-19"
+          ]
+        },
+        "xz-1": {
+          "codec": "xz-1",
+          "family": "xz",
+          "mode": "mem",
+          "description": "XZ (LZMA2) preset 1 (single-thread)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 33276388,
+          "ratio_pct": 33.2764,
+          "factor": 3.0051,
+          "bpb": 2.6621,
+          "mean_domain_bpb": 2.6621,
+          "encode_sec": 8.171127,
+          "decode_sec": 1.745315,
+          "encode_mb_s": 12.24,
+          "decode_mb_s": 57.3,
+          "hv_score": 1.1731,
+          "eff_bpb": 3.2809,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 33276388,
+              "ratio_pct": 33.2764,
+              "factor": 3.0051,
+              "bpb": 2.6621,
+              "encode_sec": 8.171127,
+              "decode_sec": 1.745315,
+              "encode_mb_s": 12.24,
+              "decode_mb_s": 57.3,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "brotli-6",
+            "paca-v4-6",
+            "paca-v4-8",
+            "paca-v4-9",
+            "xz-6",
+            "zstd-19",
+            "zstd-9"
+          ]
+        },
+        "xz-6": {
+          "codec": "xz-6",
+          "family": "xz",
+          "mode": "mem",
+          "description": "XZ (LZMA2) preset 6 default (single-thread)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 26375772,
+          "ratio_pct": 26.3758,
+          "factor": 3.7914,
+          "bpb": 2.1101,
+          "mean_domain_bpb": 2.1101,
+          "encode_sec": 94.167214,
+          "decode_sec": 1.406481,
+          "encode_mb_s": 1.06,
+          "decode_mb_s": 71.1,
+          "hv_score": 1.3634,
+          "eff_bpb": 2.6822,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 26375772,
+              "ratio_pct": 26.3758,
+              "factor": 3.7914,
+              "bpb": 2.1101,
+              "encode_sec": 94.167214,
+              "decode_sec": 1.406481,
+              "encode_mb_s": 1.06,
+              "decode_mb_s": 71.1,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-v4-9"
+          ]
+        },
+        "paca-v4-1": {
+          "codec": "paca-v4-1",
+          "family": "paca",
+          "mode": "mem",
+          "description": "Custom native library (/Users/saksham/Research/paca/codec/libpaca.dylib, level=1)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 51905146,
+          "ratio_pct": 51.9051,
+          "factor": 1.9266,
+          "bpb": 4.1524,
+          "mean_domain_bpb": 4.1524,
+          "encode_sec": 0.367979,
+          "decode_sec": 0.035193,
+          "encode_mb_s": 271.75,
+          "decode_mb_s": 2841.47,
+          "hv_score": 1.661,
+          "eff_bpb": 3.9264,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 51905146,
+              "ratio_pct": 51.9051,
+              "factor": 1.9266,
+              "bpb": 4.1524,
+              "encode_sec": 0.367979,
+              "decode_sec": 0.035193,
+              "encode_mb_s": 271.75,
+              "decode_mb_s": 2841.46,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": true,
+          "dominated_by": []
+        },
+        "paca-v4-3": {
+          "codec": "paca-v4-3",
+          "family": "paca",
+          "mode": "mem",
+          "description": "Custom native library (/Users/saksham/Research/paca/codec/libpaca.dylib, level=3)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 33810407,
+          "ratio_pct": 33.8104,
+          "factor": 2.9577,
+          "bpb": 2.7048,
+          "mean_domain_bpb": 2.7048,
+          "encode_sec": 2.530353,
+          "decode_sec": 0.106098,
+          "encode_mb_s": 39.52,
+          "decode_mb_s": 942.52,
+          "hv_score": 1.9687,
+          "eff_bpb": 2.7176,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 33810407,
+              "ratio_pct": 33.8104,
+              "factor": 2.9577,
+              "bpb": 2.7048,
+              "encode_sec": 2.530353,
+              "decode_sec": 0.106098,
+              "encode_mb_s": 39.52,
+              "decode_mb_s": 942.53,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": true,
+          "dominated_by": []
+        },
+        "paca-v4-6": {
+          "codec": "paca-v4-6",
+          "family": "paca",
+          "mode": "mem",
+          "description": "Custom native library (/Users/saksham/Research/paca/codec/libpaca.dylib, level=6)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 30556005,
+          "ratio_pct": 30.556,
+          "factor": 3.2727,
+          "bpb": 2.4445,
+          "mean_domain_bpb": 2.4445,
+          "encode_sec": 6.786184,
+          "decode_sec": 0.118658,
+          "encode_mb_s": 14.74,
+          "decode_mb_s": 842.76,
+          "hv_score": 2.0317,
+          "eff_bpb": 2.4815,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 30556005,
+              "ratio_pct": 30.556,
+              "factor": 3.2727,
+              "bpb": 2.4445,
+              "encode_sec": 6.786184,
+              "decode_sec": 0.118658,
+              "encode_mb_s": 14.74,
+              "decode_mb_s": 842.76,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": true,
+          "dominated_by": []
+        },
+        "paca-v4-8": {
+          "codec": "paca-v4-8",
+          "family": "paca",
+          "mode": "mem",
+          "description": "Custom native library (/Users/saksham/Research/paca/codec/libpaca.dylib, level=8)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 26931591,
+          "ratio_pct": 26.9316,
+          "factor": 3.7131,
+          "bpb": 2.1545,
+          "mean_domain_bpb": 2.1545,
+          "encode_sec": 114.55725,
+          "decode_sec": 0.120525,
+          "encode_mb_s": 0.87,
+          "decode_mb_s": 829.7,
+          "hv_score": 2.1328,
+          "eff_bpb": 2.1949,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 26931591,
+              "ratio_pct": 26.9316,
+              "factor": 3.7131,
+              "bpb": 2.1545,
+              "encode_sec": 114.55725,
+              "decode_sec": 0.120525,
+              "encode_mb_s": 0.87,
+              "decode_mb_s": 829.71,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": true,
+          "dominated_by": []
+        },
+        "paca-v4-9": {
+          "codec": "paca-v4-9",
+          "family": "paca",
+          "mode": "mem",
+          "description": "Custom native library (/Users/saksham/Research/paca/codec/libpaca.dylib, level=9)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 24911168,
+          "ratio_pct": 24.9112,
+          "factor": 4.0143,
+          "bpb": 1.9929,
+          "mean_domain_bpb": 1.9929,
+          "encode_sec": 59.854691,
+          "decode_sec": 0.278367,
+          "encode_mb_s": 1.67,
+          "decode_mb_s": 359.24,
+          "hv_score": 1.9188,
+          "eff_bpb": 2.2144,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 24911168,
+              "ratio_pct": 24.9112,
+              "factor": 4.0143,
+              "bpb": 1.9929,
+              "encode_sec": 59.854691,
+              "decode_sec": 0.278367,
+              "encode_mb_s": 1.67,
+              "decode_mb_s": 359.24,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": true,
+          "dominated_by": []
+        },
+        "paca-v4-10": {
+          "codec": "paca-v4-10",
+          "family": "paca",
+          "mode": "mem",
+          "description": "Custom native library (/Users/saksham/Research/paca/codec/libpaca.dylib, level=10)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 22691012,
+          "ratio_pct": 22.691,
+          "factor": 4.407,
+          "bpb": 1.8153,
+          "mean_domain_bpb": 1.8153,
+          "encode_sec": 12.230377,
+          "decode_sec": 3.311798,
+          "encode_mb_s": 8.18,
+          "decode_mb_s": 30.2,
+          "hv_score": 1.1441,
+          "eff_bpb": 2.5727,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 22691012,
+              "ratio_pct": 22.691,
+              "factor": 4.407,
+              "bpb": 1.8153,
+              "encode_sec": 12.230377,
+              "decode_sec": 3.311798,
+              "encode_mb_s": 8.18,
+              "decode_mb_s": 30.2,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": true,
+          "dominated_by": []
+        }
+      },
+      "pareto": {
+        "frontier": [
+          "paca-v4-10",
+          "paca-v4-9",
+          "paca-v4-8",
+          "paca-v4-6",
+          "paca-v4-3",
+          "paca-v4-1"
+        ],
+        "global_hypervolume": 2.4847,
+        "speed_tiers_mb_s": [
+          50.0,
+          200.0,
+          600.0,
+          1500.0
+        ],
+        "families": {
+          "brotli": {
+            "operating_points": [
+              "brotli-6",
+              "brotli-1"
+            ],
+            "pareto_frontier_members": [],
+            "family_hypervolume": 1.7211,
+            "tier_best_savings_pct": {
+              ">=50MB/s": 69.0,
+              ">=200MB/s": 69.0,
+              ">=600MB/s": null,
+              ">=1500MB/s": null
+            },
+            "multi_point_score": 34.5
+          },
+          "lz4": {
+            "operating_points": [
+              "lz4"
+            ],
+            "pareto_frontier_members": [],
+            "family_hypervolume": 1.4592,
+            "tier_best_savings_pct": {
+              ">=50MB/s": 43.02,
+              ">=200MB/s": 43.02,
+              ">=600MB/s": 43.02,
+              ">=1500MB/s": 43.02
+            },
+            "multi_point_score": 43.02
+          },
+          "paca": {
+            "operating_points": [
+              "paca-v4-10",
+              "paca-v4-9",
+              "paca-v4-8",
+              "paca-v4-6",
+              "paca-v4-3",
+              "paca-v4-1"
+            ],
+            "pareto_frontier_members": [
+              "paca-v4-1",
+              "paca-v4-3",
+              "paca-v4-6",
+              "paca-v4-8",
+              "paca-v4-9",
+              "paca-v4-10"
+            ],
+            "family_hypervolume": 2.4847,
+            "tier_best_savings_pct": {
+              ">=50MB/s": 75.09,
+              ">=200MB/s": 75.09,
+              ">=600MB/s": 73.07,
+              ">=1500MB/s": 48.09
+            },
+            "multi_point_score": 67.84
+          },
+          "xz": {
+            "operating_points": [
+              "xz-6",
+              "xz-1"
+            ],
+            "pareto_frontier_members": [],
+            "family_hypervolume": 1.3634,
+            "tier_best_savings_pct": {
+              ">=50MB/s": 73.62,
+              ">=200MB/s": null,
+              ">=600MB/s": null,
+              ">=1500MB/s": null
+            },
+            "multi_point_score": 18.41
+          },
+          "zstd": {
+            "operating_points": [
+              "zstd-19",
+              "zstd-9",
+              "zstd-3",
+              "zstd-1"
+            ],
+            "pareto_frontier_members": [],
+            "family_hypervolume": 2.1223,
+            "tier_best_savings_pct": {
+              ">=50MB/s": 73.06,
+              ">=200MB/s": 73.06,
+              ">=600MB/s": 73.06,
+              ">=1500MB/s": null
+            },
+            "multi_point_score": 54.8
+          }
+        }
+      }
+    }
+  }
+}

@@ -18,7 +18,7 @@ cd "${REPO_ROOT}"
 
 DO_BUILD=1
 FUZZ_CASES=32
-LEVELS="1 3 6 9"
+LEVELS="1 3 6 8 9 10"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

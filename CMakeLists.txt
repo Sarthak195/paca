@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(paca
-    VERSION 3.0.0
+    VERSION 4.0.0
     DESCRIPTION "PACA — High-speed lossless general-purpose compression codec with ARM64 micro-JIT"
     LANGUAGES C
 )
@@ -56,6 +56,11 @@ file(GLOB PACA_CODEC_SRCS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/codec/*.c"
 )
 list(FILTER PACA_CODEC_SRCS EXCLUDE REGEX ".*/paca_cli\\.c$")
+
+if(NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|AARCH64)$")
+    enable_language(ASM)
+    list(APPEND PACA_CODEC_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/codec/paca_turbo_arm64.S")
+endif()
 
 if(MSVC)
     set(PACA_COMMON_COMPILE_OPTS

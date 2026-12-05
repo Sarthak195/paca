@@ -23,10 +23,10 @@ __all__ = [
     "library_path",
 ]
 
-__version__ = "3.0.0"
+__version__ = "4.0.0"
 
 MIN_LEVEL = 1
-MAX_LEVEL = 9
+MAX_LEVEL = 10
 DEFAULT_LEVEL = 9
 
 PACA_ERROR = ctypes.c_size_t(-1).value
@@ -47,10 +47,10 @@ _DLL_DIR_HANDLES: list[object] = []
 def _candidate_library_names() -> list[str]:
     system = platform.system()
     if system == "Darwin":
-        return ["libpaca.dylib", "libpaca.3.dylib"]
+        return ["libpaca.dylib", "libpaca.4.dylib", "libpaca.3.dylib"]
     if system == "Windows":
         return ["paca.dll", "libpaca.dll"]
-    return ["libpaca.so", "libpaca.so.3"]
+    return ["libpaca.so", "libpaca.so.4", "libpaca.so.3"]
 
 
 def _locate_library() -> str:

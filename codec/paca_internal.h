@@ -138,8 +138,11 @@ static inline void paca_prefetch(const void *ptr) {
 #define PACA_MAGIC_1           'A'
 #define PACA_MAGIC_2           'C'
 #define PACA_MAGIC_3           'A'
-#define PACA_FORMAT_VERSION    3u
-#define PACA_FLAG_CRC32C       1u
+#define PACA_FORMAT_VERSION       3u
+#define PACA_FORMAT_VERSION_ULTRA 4u
+#define PACA_FLAG_CRC32C          1u
+#define PACA_ULTRA_MODE_BWT       1u
+#define PACA_ULTRA_MODE_LZ        2u
 #define PACA_HEADER_SIZE       32u
 #define PACA_DEFAULT_BLK_LOG2  18u  /* 256 KiB outer blocks */
 #define PACA_MIN_BLK_LOG2      12u  /* 4 KiB */
@@ -159,7 +162,8 @@ enum {
     PACA_BLK_TENSOR    = 3,
     PACA_BLK_COLUMNAR  = 4,
     PACA_BLK_IMG2D     = 5, /* Zero-header 2D Grid/Image (8-band NEON + Log76Act tANS) */
-    PACA_BLK_STRUCT    = 6  /* Guarded arbitrary-stride W in [2..64] + DP Field Algebra + VAL_DICT */
+    PACA_BLK_STRUCT    = 6, /* Guarded arbitrary-stride W in [2..64] + DP Field Algebra + VAL_DICT */
+    PACA_BLK_FAST_LZ   = 7  /* PACA-Fast register-fused 4-way Micro-JIT LZ */
 };
 
 /* Stage-1 pre-transforms for PACA_BLK_LZ (blk_hdr bits [3..5]) */
@@ -356,6 +360,7 @@ static inline uint32_t paca_crc32c_serial(uint32_t crc, const uint8_t *data, siz
     return paca_crc32c_hw(crc, data, len);
 }
 
+uint32_t paca_crc32c_update_parallel(uint32_t crc, const uint8_t *data, size_t len);
 uint32_t paca_crc32c_parallel(const uint8_t *data, size_t len);
 uint32_t paca_crc32c(const uint8_t *data, size_t len);
 
@@ -919,5 +924,29 @@ size_t paca_lz_decompress_gram512(const uint8_t *src, size_t src_len,
                                   uint8_t blk_hdr, uint32_t n_alpha, const uint8_t *tok_last_byte,
                                   paca_lz_reuse_t *reuse,
                                   uint16_t *out_toks, size_t hist_avail, size_t tok_len);
+
+/* --- Level -1: PACA-Turbo Engine (paca_turbo.c + paca_turbo_arm64.S) --- */
+
+#define PACA_TURBO_FLAG_CRC32C 0x01u
+
+size_t paca_turbo_max_compressed_size(size_t src_len);
+size_t paca_turbo_decompressed_size(const uint8_t *src, size_t src_len);
+size_t paca_turbo_compress(const uint8_t *src, size_t src_len,
+                           uint8_t *dst, size_t dst_cap, int level, uint32_t flags);
+size_t paca_turbo_decompress(const uint8_t *src, size_t src_len,
+                             uint8_t *dst, size_t dst_cap);
+
+/* --- Level -10: PACA-Ultra Engines (paca_ultra_bwt.c + paca_ultra_lz.c) --- */
+
+size_t paca_ultra_bwt_compress(const uint8_t *src, size_t src_len,
+                               uint8_t *dst, size_t dst_cap);
+size_t paca_ultra_bwt_decompress(const uint8_t *src, size_t src_len,
+                                 uint8_t *dst, size_t orig_len);
+
+bool   paca_ultra_lz_x86_detect(const uint8_t *src, size_t src_len);
+size_t paca_ultra_lz_compress(const uint8_t *src, size_t src_len,
+                              uint8_t *dst, size_t dst_cap);
+size_t paca_ultra_lz_decompress(const uint8_t *src, size_t src_len,
+                                uint8_t *dst, size_t orig_len);
 
 #endif /* PACA_INTERNAL_H */

@@ -37,7 +37,7 @@ void roundtrip(const std::vector<uint8_t>& input, int level, const std::string& 
 
 int main() {
     // 1. Empty input across levels
-    for (int lvl : {1, 3, 6, 9}) {
+    for (int lvl : {1, 3, 6, 8, 9, 10}) {
         roundtrip({}, lvl, "empty");
     }
 
@@ -102,11 +102,11 @@ int main() {
 
         threw = false;
         try {
-            (void)paca::compress(std::string_view("hello"), 10);
+            (void)paca::compress(std::string_view("hello"), 11);
         } catch (const paca::Error&) {
             threw = true;
         }
-        check(threw, "invalid level 10 throws paca::Error");
+        check(threw, "invalid level 11 throws paca::Error");
     }
 
     // 8. Corruption rejection: truncated, bit-flipped header, bit-flipped payload, random garbage

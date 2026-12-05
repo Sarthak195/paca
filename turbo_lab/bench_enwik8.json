@@ -1,0 +1,203 @@
+{
+  "schema_version": "1.0",
+  "generated_utc": "2026-12-05T09:14:42Z",
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "cpu_count": 10,
+    "python": "3.15.2",
+    "tool_versions": {
+      "lz4": "*** lz4 v1.11.1 64-bit multithread, by Yann Collet ***",
+      "zstd": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***",
+      "brotli": "brotli 1.2.1",
+      "xz": "xz (XZ Utils) 5.8.4"
+    }
+  },
+  "protocol": {
+    "mode": "mem",
+    "encode_runs": 3,
+    "decode_runs": 5,
+    "mb_definition": "decimal_1e6_bytes",
+    "speed_tiers_mb_s": [
+      50.0,
+      200.0,
+      600.0,
+      1500.0
+    ],
+    "ref_decode_mb_s": 1000.0,
+    "speed_penalty_bpb_per_halving": 0.15
+  },
+  "splits": {
+    "enwik8": {
+      "corpus_path": "/Users/saksham/Research/paca/corpora/standard/enwik8",
+      "file_count": 1,
+      "total_raw_bytes": 100000000,
+      "codecs": {
+        "lz4": {
+          "codec": "lz4",
+          "family": "lz4",
+          "mode": "mem",
+          "description": "LZ4 level 1 (single-thread)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 56979928,
+          "ratio_pct": 56.9799,
+          "factor": 1.755,
+          "bpb": 4.5584,
+          "mean_domain_bpb": 4.5584,
+          "encode_sec": 0.140292,
+          "decode_sec": 0.0208,
+          "encode_mb_s": 712.8,
+          "decode_mb_s": 4807.69,
+          "hv_score": 1.584,
+          "eff_bpb": 4.2186,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 56979928,
+              "ratio_pct": 56.9799,
+              "factor": 1.755,
+              "bpb": 4.5584,
+              "encode_sec": 0.140292,
+              "decode_sec": 0.0208,
+              "encode_mb_s": 712.8,
+              "decode_mb_s": 4807.65,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-turbo",
+            "paca-turbo-crc"
+          ]
+        },
+        "paca-turbo": {
+          "codec": "paca-turbo",
+          "family": "paca",
+          "mode": "mem",
+          "description": "Custom native library (/Users/saksham/Research/paca/turbo_lab/libpaca_turbo.dylib, level=1)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 51905142,
+          "ratio_pct": 51.9051,
+          "factor": 1.9266,
+          "bpb": 4.1524,
+          "mean_domain_bpb": 4.1524,
+          "encode_sec": 0.183927,
+          "decode_sec": 0.012801,
+          "encode_mb_s": 543.69,
+          "decode_mb_s": 7811.89,
+          "hv_score": 1.8722,
+          "eff_bpb": 3.7076,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 51905142,
+              "ratio_pct": 51.9051,
+              "factor": 1.9266,
+              "bpb": 4.1524,
+              "encode_sec": 0.183927,
+              "decode_sec": 0.012801,
+              "encode_mb_s": 543.69,
+              "decode_mb_s": 7811.61,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": true,
+          "dominated_by": []
+        },
+        "paca-turbo-crc": {
+          "codec": "paca-turbo-crc",
+          "family": "paca",
+          "mode": "mem",
+          "description": "Custom native library (/Users/saksham/Research/paca/turbo_lab/libpaca_turbo.dylib, level=11)",
+          "raw_bytes": 100000000,
+          "compressed_bytes": 51905146,
+          "ratio_pct": 51.9051,
+          "factor": 1.9266,
+          "bpb": 4.1524,
+          "mean_domain_bpb": 4.1524,
+          "encode_sec": 0.184654,
+          "decode_sec": 0.016666,
+          "encode_mb_s": 541.55,
+          "decode_mb_s": 6000.24,
+          "hv_score": 1.8171,
+          "eff_bpb": 3.7647,
+          "all_verified": true,
+          "files": [
+            {
+              "file": "enwik8",
+              "mode": "mem",
+              "raw_bytes": 100000000,
+              "compressed_bytes": 51905146,
+              "ratio_pct": 51.9051,
+              "factor": 1.9266,
+              "bpb": 4.1524,
+              "encode_sec": 0.184654,
+              "decode_sec": 0.016666,
+              "encode_mb_s": 541.55,
+              "decode_mb_s": 6000.08,
+              "verified": true,
+              "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8"
+            }
+          ],
+          "pareto_optimal": false,
+          "dominated_by": [
+            "paca-turbo"
+          ]
+        }
+      },
+      "pareto": {
+        "frontier": [
+          "paca-turbo"
+        ],
+        "global_hypervolume": 1.8722,
+        "speed_tiers_mb_s": [
+          50.0,
+          200.0,
+          600.0,
+          1500.0
+        ],
+        "families": {
+          "lz4": {
+            "operating_points": [
+              "lz4"
+            ],
+            "pareto_frontier_members": [],
+            "family_hypervolume": 1.584,
+            "tier_best_savings_pct": {
+              ">=50MB/s": 43.02,
+              ">=200MB/s": 43.02,
+              ">=600MB/s": 43.02,
+              ">=1500MB/s": 43.02
+            },
+            "multi_point_score": 43.02
+          },
+          "paca": {
+            "operating_points": [
+              "paca-turbo",
+              "paca-turbo-crc"
+            ],
+            "pareto_frontier_members": [
+              "paca-turbo"
+            ],
+            "family_hypervolume": 1.8722,
+            "tier_best_savings_pct": {
+              ">=50MB/s": 48.09,
+              ">=200MB/s": 48.09,
+              ">=600MB/s": 48.09,
+              ">=1500MB/s": 48.09
+            },
+            "multi_point_score": 48.09
+          }
+        }
+      }
+    }
+  }
+}

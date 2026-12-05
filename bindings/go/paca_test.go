@@ -62,8 +62,8 @@ func TestCorruptionAndInvalidLevel(t *testing.T) {
 	if _, err := Compress([]byte("abc"), 0); err == nil {
 		t.Fatal("expected error for level 0")
 	}
-	if _, err := Compress([]byte("abc"), 10); err == nil {
-		t.Fatal("expected error for level 10")
+	if _, err := Compress([]byte("abc"), 11); err == nil {
+		t.Fatal("expected error for level 11")
 	}
 
 	raw := bytes.Repeat([]byte("paca-go-integrity-"), 512)

@@ -16,7 +16,7 @@ import paca  # noqa: E402
 
 class TestPacaPythonBindings(unittest.TestCase):
     def test_empty_all_levels(self) -> None:
-        for lvl in (1, 3, 6, 9):
+        for lvl in (1, 3, 6, 8, 9, 10):
             comp = paca.compress(b"", level=lvl)
             self.assertGreater(len(comp), 0)
             self.assertEqual(paca.decompressed_size(comp), 0)
@@ -108,7 +108,7 @@ class TestPacaPythonBindings(unittest.TestCase):
         with self.assertRaises(ValueError):
             paca.compress(b"abc", level=0)
         with self.assertRaises(ValueError):
-            paca.compress(b"abc", level=10)
+            paca.compress(b"abc", level=11)
         with self.assertRaises(TypeError):
             paca.compress("not-bytes")  # type: ignore[arg-type]
 

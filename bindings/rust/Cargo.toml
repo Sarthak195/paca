@@ -1,6 +1,6 @@
 [package]
 name = "paca"
-version = "3.0.0"
+version = "4.0.0"
 edition = "2021"
 license = "MIT"
 description = "Safe Rust bindings for PACA — high-speed lossless compression codec with ARM64 micro-JIT"

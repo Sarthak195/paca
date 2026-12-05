@@ -12,7 +12,7 @@ extern "C" {
 
 #define PACA_DEFAULT_LEVEL 9
 #define PACA_MIN_LEVEL     1
-#define PACA_MAX_LEVEL     9
+#define PACA_MAX_LEVEL     10
 
 #ifndef PACA_API
 #  if defined(_WIN32) || defined(__CYGWIN__)
@@ -35,7 +35,7 @@ PACA_API size_t paca_max_compressed_size(size_t src_len);
  * Returns exact uncompressed size, or PACA_ERROR if invalid/truncated. */
 PACA_API size_t paca_decompressed_size(const uint8_t *src, size_t src_len);
 
-/* Compress `src[0..src_len)` into `dst[0..dst_cap)` at `level` (1..9).
+/* Compress `src[0..src_len)` into `dst[0..dst_cap)` at `level` (1..10).
  * Returns compressed byte count (> 0) on success, or 0 on error. */
 PACA_API size_t paca_compress(const uint8_t *src, size_t src_len,
                               uint8_t *dst, size_t dst_cap, int level);
